@@ -1,0 +1,389 @@
+{
+  "run_id": "20261127-123438-tsla-overview-3917",
+  "source_analysis": {
+    "path": "data/runs/20261127-123438-tsla-overview-3917/analysis.json",
+    "sha256": "842933ea25a6fa22cbedcd4da4280694ac61b26c32f8c860eb745fa01e8f1b5d"
+  },
+  "target": {
+    "ticker": "tsla",
+    "tab": "overview",
+    "url": "https://www.metatrader.com/en/symbols/nasdaq/tsla"
+  },
+  "items": [
+    {
+      "id": "TSLA-OVW-001",
+      "title": "Открытие вкладки Overview: URL, title и заголовок h1",
+      "description": "Smoke: страница TSLA Overview открывается по прямому URL без редиректа; title и h1 корректны.",
+      "preconditions": [
+        "Браузер открыт, есть сетевой доступ к metatrader.com",
+        "networkidle не наступает — готовность определять по видимости h1 (web-first)"
+      ],
+      "steps": [
+        "Открыть https://www.metatrader.com/en/symbols/nasdaq/tsla",
+        "Дождаться видимости заголовка h1 'TSLA'"
+      ],
+      "expected": "URL соответствует /en/symbols/nasdaq/tsla; title содержит 'TSLA' и 'NASDAQ'; виден h1 'TSLA'",
+      "priority": "high",
+      "type": "positive",
+      "technique": "positive_negative",
+      "rationale": "Базовый валидный сценарий: корректный URL даёт корректное состояние страницы (h1, title, URL).",
+      "automation": {
+        "status": "automated",
+        "test": "tests/tsla/test_overview.py::TestOverviewPage::test_overview_opens"
+      }
+    },
+    {
+      "id": "TSLA-OVW-002",
+      "title": "Шапка символа: имя компании, сектор и базовая валюта",
+      "description": "В шапке видны 'Tesla Inc', 'Sector: Consumer Cyclical' и 'Base: USD'.",
+      "preconditions": [
+        "Открыта страница TSLA Overview, h1 'TSLA' виден"
+      ],
+      "steps": [
+        "Найти в шапке страницы текст 'Tesla Inc'",
+        "Найти строку 'Sector: Consumer Cyclical'",
+        "Найти строку 'Base: USD'"
+      ],
+      "expected": "Все перечисленные строки видимы; значения статичны и не зависят от котировок",
+      "priority": "medium",
+      "type": "positive",
+      "technique": "equivalence_partitioning",
+      "rationale": "Пометка 'Delayed' сессионно-зависима: нет в DOM вне сессии (probe) — вынесена из ассертов.",
+      "automation": {
+        "status": "automated",
+        "test": "tests/tsla/test_overview.py::TestOverviewPage::test_symbol_header"
+      }
+    },
+    {
+      "id": "TSLA-OVW-003",
+      "title": "Блок цены: формат значения и изменение в %",
+      "description": "Блок цены: число USD и изменение в %; проверяется формат, не значение.",
+      "preconditions": [
+        "Открыта страница TSLA Overview, h1 'TSLA' виден"
+      ],
+      "steps": [
+        "Найти блок цены div.regular-price (ARIA-роли нет — CSS по классу)",
+        "Проверить, что текст блока содержит число и валюту USD",
+        "Проверить наличие изменения в процентах со знаком"
+      ],
+      "expected": "Текст блока (цифры разбиты на spans) — формат числа USD; видно % изменения со знаком",
+      "priority": "high",
+      "type": "positive",
+      "technique": "equivalence_partitioning",
+      "rationale": "Проверяем формат цены; подпись 'Market Price' скрыта вне сессии (probe) — вынесена из ассертов.",
+      "automation": {
+        "status": "automated",
+        "test": "tests/tsla/test_overview.py::TestOverviewPage::test_price_block_format"
+      }
+    },
+    {
+      "id": "TSLA-OVW-004",
+      "title": "График цены: SVG виден и все кнопки периодов отображаются",
+      "description": "График (div.market-chart, svg) виден; кнопки 1D..5Y (8 шт.) отображаются и enabled.",
+      "preconditions": [
+        "Открыта страница TSLA Overview, h1 'TSLA' виден"
+      ],
+      "steps": [
+        "Найти блок графика div.market-chart и дождаться видимости svg",
+        "Проверить видимость и enabled кнопок: 1D, 1W, 1M, 3M, 6M, YTD, 1Y, 5Y"
+      ],
+      "expected": "SVG графика виден; все 8 кнопок периодов видимы и enabled",
+      "priority": "high",
+      "type": "positive",
+      "technique": "equivalence_partitioning",
+      "rationale": "Кнопки периодов — класс эквивалентных элементов управления графиком; проверяем всех представителей.",
+      "automation": {
+        "status": "automated",
+        "test": "tests/tsla/test_overview.py::TestOverviewPage::test_chart_periods_visible"
+      }
+    },
+    {
+      "id": "TSLA-OVW-005",
+      "title": "График цены: период 1Y активен по умолчанию",
+      "description": "При открытии страницы активен период 1Y: у кнопки '1Y' aria-pressed=true, у остальных false.",
+      "preconditions": [
+        "Открыта страница TSLA Overview, график и кнопки периодов видимы"
+      ],
+      "steps": [
+        "Найти кнопку '1Y' и проверить атрибут aria-pressed='true'",
+        "Проверить aria-pressed='false' у кнопок 1D, 1W, 1M, 3M, 6M, YTD, 5Y"
+      ],
+      "expected": "Активен только период '1Y' (aria-pressed=true); остальные периоды неактивны",
+      "priority": "medium",
+      "type": "positive",
+      "technique": "state_transition",
+      "rationale": "Периоды — автомат состояний с одним активным; проверяется начальное состояние автомата.",
+      "automation": {
+        "status": "automated",
+        "test": "tests/tsla/test_overview.py::TestOverviewPage::test_default_chart_period"
+      }
+    },
+    {
+      "id": "TSLA-OVW-006",
+      "title": "График цены: переключение периода с 1Y на 1D",
+      "description": "Клик по '1D' активирует его (aria-pressed=true) и сбрасывает '1Y' (aria-pressed=false).",
+      "preconditions": [
+        "Открыта страница TSLA Overview, график виден, активен период '1Y'",
+        "Кликать после готовности графика (scroll_into_view): первый клик без него не срабатывает"
+      ],
+      "steps": [
+        "Прокрутить график в зону видимости и дождаться видимости svg",
+        "Кликнуть по кнопке '1D'",
+        "Проверить aria-pressed='true' у '1D' и aria-pressed='false' у '1Y'"
+      ],
+      "expected": "После клика '1D' активен (aria-pressed=true), '1Y' неактивен (aria-pressed=false)",
+      "priority": "high",
+      "type": "positive",
+      "technique": "state_transition",
+      "rationale": "Переключение периода — переход автомата '1Y' → '1D' с эксклюзивностью активного состояния.",
+      "automation": {
+        "status": "automated",
+        "test": "tests/tsla/test_overview.py::TestOverviewPage::test_switch_chart_period"
+      }
+    },
+    {
+      "id": "TSLA-OVW-007",
+      "title": "Навигация: четыре вкладки видимы, Overview — текущая",
+      "description": "Вкладки Overview, Statement, Statistics, Documents видимы; у Overview aria-current='true'.",
+      "preconditions": [
+        "Открыта страница TSLA Overview, h1 'TSLA' виден"
+      ],
+      "steps": [
+        "Найти ссылки вкладок Overview, Statement, Statistics, Documents (link, exact)",
+        "Проверить видимость каждой из четырёх вкладок",
+        "Проверить атрибут aria-current='true' у вкладки 'Overview'"
+      ],
+      "expected": "Все четыре вкладки видимы; текущая вкладка 'Overview' помечена aria-current='true'",
+      "priority": "high",
+      "type": "positive",
+      "technique": "equivalence_partitioning",
+      "rationale": "Вкладки — класс эквивалентных элементов навигации; проверяем все и текущую вкладку.",
+      "automation": {
+        "status": "automated",
+        "test": "tests/tsla/test_overview.py::TestOverviewPage::test_tabs_visible"
+      }
+    },
+    {
+      "id": "TSLA-OVW-008",
+      "title": "Навигация: переходы на Statement, Statistics и Documents",
+      "description": "Клик по каждой вкладке ведёт на свой URL: /statement, /statistics, /documents.",
+      "preconditions": [
+        "Открыта страница TSLA Overview, вкладки видимы"
+      ],
+      "steps": [
+        "Кликнуть 'Statement', проверить URL /en/symbols/nasdaq/tsla/statement",
+        "Вернуться на Overview, кликнуть 'Statistics', проверить URL .../tsla/statistics",
+        "Вернуться на Overview, кликнуть 'Documents', проверить URL .../tsla/documents"
+      ],
+      "expected": "Каждая вкладка ведёт на свой URL; после возврата вкладка 'Overview' снова текущая",
+      "priority": "high",
+      "type": "positive",
+      "technique": "decision_table",
+      "rationale": "Целевой URL зависит от выбранной вкладки: таблица решений из трёх правил 'вкладка → URL'.",
+      "automation": {
+        "status": "automated",
+        "test": "tests/tsla/test_overview.py::TestOverviewPage::test_tabs_navigation"
+      }
+    },
+    {
+      "id": "TSLA-OVW-009",
+      "title": "Ссылка Open full chart ведёт на полноэкранный график",
+      "description": "Клик по 'Open full chart' переводит на /en/chart/nasdaq/tsla.",
+      "preconditions": [
+        "Открыта страница TSLA Overview, ссылка 'Open full chart' видна"
+      ],
+      "steps": [
+        "Найти ссылку 'Open full chart' (href /en/chart/nasdaq/tsla)",
+        "Кликнуть по ссылке и дождаться загрузки страницы графика"
+      ],
+      "expected": "URL страницы соответствует /en/chart/nasdaq/tsla",
+      "priority": "medium",
+      "type": "positive",
+      "technique": "state_transition",
+      "rationale": "Переход из состояния 'страница символа' в 'полноэкранный график' — переход автомата страниц.",
+      "automation": {
+        "status": "automated",
+        "test": "tests/tsla/test_overview.py::TestOverviewPage::test_open_full_chart"
+      }
+    },
+    {
+      "id": "TSLA-OVW-010",
+      "title": "Секция описания: заголовок, текст о компании и внешняя ссылка",
+      "description": "Секция описания содержит h2 'Tesla Inc', начало текста о компании и ссылку www.tesla.com.",
+      "preconditions": [
+        "Открыта страница TSLA Overview; нижние секции догружаются лениво — проскроллить до описания"
+      ],
+      "steps": [
+        "Прокрутить страницу до секции описания",
+        "Проверить видимость заголовка h2 'Tesla Inc'",
+        "Проверить текст: начало 'Tesla, Inc. is an American multinational'",
+        "Проверить видимость ссылки 'www.tesla.com'"
+      ],
+      "expected": "h2 'Tesla Inc', первое предложение описания и ссылка 'www.tesla.com' видимы",
+      "priority": "medium",
+      "type": "positive",
+      "technique": "equivalence_partitioning",
+      "rationale": "Элементы секции — классы статичного контента: заголовок, стабильное начало текста, ссылка.",
+      "automation": {
+        "status": "automated",
+        "test": "tests/tsla/test_overview.py::TestOverviewPage::test_company_description"
+      }
+    },
+    {
+      "id": "TSLA-OVW-011",
+      "title": "Секция Financials: переключатели периода и метрики",
+      "description": "Financials: QUARTERLY/ANNUAL и метрики 'Total revenue', 'Net income'.",
+      "preconditions": [
+        "Открыта страница TSLA Overview; проскроллить до секции Financials (ленивая догрузка)"
+      ],
+      "steps": [
+        "Прокрутить страницу до заголовка 'Financials'",
+        "Проверить видимость кнопок 'QUARTERLY' и 'ANNUAL'",
+        "Проверить кнопки метрик по префиксам 'Total revenue' и 'Net income' (значения изменчивы)"
+      ],
+      "expected": "Заголовок 'Financials', кнопки периода и метрики (по префиксу имени) видимы",
+      "priority": "medium",
+      "type": "positive",
+      "technique": "equivalence_partitioning",
+      "rationale": "Значения метрик изменчивы — префикс имени; %/VALUE монтируются не всегда (probe) — вынесены.",
+      "automation": {
+        "status": "automated",
+        "test": "tests/tsla/test_overview.py::TestOverviewPage::test_financials_section"
+      }
+    },
+    {
+      "id": "TSLA-OVW-012",
+      "title": "Секция Related tickers: таблица котировок и ссылки на тикеры",
+      "description": "Видны таблица related-тикеров с ожидаемыми колонками и ссылки на тикеры.",
+      "preconditions": [
+        "Открыта страница TSLA Overview; проскроллить до секции Related tickers (ленивая догрузка)"
+      ],
+      "steps": [
+        "Прокрутить страницу до заголовка 'Related tickers'",
+        "Проверить таблицу и колонки: #, Name, Price, 24h %, 7d %, Market Cap, Last 7 Days",
+        "Проверить наличие хотя бы одной ссылки на тикер (состав списка изменчив)"
+      ],
+      "expected": "Заголовок 'Related tickers', таблица с колонками и ссылки на тикеры видимы; котировки не проверяются",
+      "priority": "medium",
+      "type": "positive",
+      "technique": "equivalence_partitioning",
+      "rationale": "Состав и котировки изменчивы — проверяется класс 'строка таблицы со ссылкой', не конкретные тикеры.",
+      "automation": {
+        "status": "automated",
+        "test": "tests/tsla/test_overview.py::TestOverviewPage::test_related_tickers"
+      }
+    },
+    {
+      "id": "TSLA-OVW-013",
+      "title": "Секция FAQ: список вопросов и раскрытие ответа",
+      "description": "Список вопросов FAQ виден; клик по вопросу (details/summary) раскрывает и скрывает ответ.",
+      "preconditions": [
+        "Открыта страница TSLA Overview; проскроллить до секции FAQ (ленивая догрузка)"
+      ],
+      "steps": [
+        "Прокрутить до заголовка 'Frequently asked questions about Tesla, Inc. Common Stock'",
+        "Проверить, что список вопросов (summary) не пуст и виден",
+        "Первый вопрос раскрыт по умолчанию — toggle выполнять на втором вопросе",
+        "Кликнуть по второму вопросу, проверить видимость ответа",
+        "Кликнуть повторно, проверить скрытие ответа"
+      ],
+      "expected": "Заголовок FAQ виден; клик по второму вопросу переключает видимость ответа; числа не проверяются",
+      "priority": "medium",
+      "type": "positive",
+      "technique": "state_transition",
+      "rationale": "details/summary — элемент с двумя состояниями; проверяем оба перехода: раскрытие и свёртывание.",
+      "automation": {
+        "status": "automated",
+        "test": "tests/tsla/test_overview.py::TestOverviewPage::test_faq_toggle"
+      }
+    },
+    {
+      "id": "TSLA-OVW-014",
+      "title": "Секция News: заголовок и карточки новостей со ссылками",
+      "description": "Секция News содержит заголовок и карточки новостей со ссылками; тексты новостей не проверяются.",
+      "preconditions": [
+        "Открыта страница TSLA Overview; проскроллить до секции News (ленивая догрузка)",
+        "Заголовок 'News' дублируется в футере — искать в контексте секции"
+      ],
+      "steps": [
+        "Прокрутить страницу до заголовка 'News' в контексте секции новостей",
+        "Проверить видимость заголовка секции",
+        "Проверить наличие хотя бы одной карточки новости со ссылкой на источник"
+      ],
+      "expected": "Заголовок 'News' и хотя бы одна карточка новости со ссылкой видимы; тексты новостей не проверяются",
+      "priority": "medium",
+      "type": "positive",
+      "technique": "equivalence_partitioning",
+      "rationale": "Тексты новостей изменчивы — проверяется класс 'карточка новости со ссылкой', не заголовки.",
+      "automation": {
+        "status": "automated",
+        "test": "tests/tsla/test_overview.py::TestOverviewPage::test_news_section"
+      }
+    },
+    {
+      "id": "TSLA-OVW-015",
+      "title": "Вкладка Dividends отсутствует: нет ссылки и URL отдаёт 404",
+      "description": "В навигации нет вкладки 'Dividends'; прямой заход на /tsla/dividends возвращает страницу 404.",
+      "preconditions": [
+        "Открыта страница TSLA Overview, навигация по вкладкам видима"
+      ],
+      "steps": [
+        "Проверить, что в навигации по вкладкам нет ссылки 'Dividends'",
+        "Открыть напрямую https://www.metatrader.com/en/symbols/nasdaq/tsla/dividends",
+        "Проверить отображение страницы 'Page Not Found' (404)"
+      ],
+      "expected": "Ссылки 'Dividends' в навигации нет; прямой URL /dividends показывает 404 'Page Not Found'",
+      "priority": "medium",
+      "type": "negative",
+      "technique": "positive_negative",
+      "rationale": "Невалидная цель навигации: вкладки Dividends у TSLA нет; оба пути к ней должны отсутствовать.",
+      "automation": {
+        "status": "automated",
+        "test": "tests/tsla/test_overview.py::TestOverviewPage::test_no_dividends_tab"
+      }
+    },
+    {
+      "id": "TSLA-OVW-016",
+      "title": "Блок цены не пустой: нет пустого значения или 'N/A'",
+      "description": "Негативный контроль: блок цены не содержит пустое значение, 'N/A' или прочерк.",
+      "preconditions": [
+        "Открыта страница TSLA Overview, блок цены виден"
+      ],
+      "steps": [
+        "Найти блок цены div.regular-price",
+        "Проверить, что текст блока не пуст и не содержит 'N/A'",
+        "Проверить наличие цифр в тексте блока (числовое значение цены)"
+      ],
+      "expected": "Текст блока цены содержит цифры и не равен пустой строке, 'N/A' или прочерку",
+      "priority": "high",
+      "type": "negative",
+      "technique": "positive_negative",
+      "rationale": "Невалидные состояния котировки: пусто, 'N/A', прочерк — каждое должно отсутствовать в блоке цены.",
+      "automation": {
+        "status": "automated",
+        "test": "tests/tsla/test_overview.py::TestOverviewPage::test_price_block_not_empty"
+      }
+    },
+    {
+      "id": "TSLA-OVW-017",
+      "title": "Кнопка Add to favorites",
+      "description": "Кнопка 'Add to favorites' видна и enabled; действие предположительно требует авторизации.",
+      "preconditions": [
+        "Открыта страница TSLA Overview, кнопка 'Add to favorites' видна"
+      ],
+      "steps": [
+        "Проверить видимость и enabled кнопки 'Add to favorites'"
+      ],
+      "expected": "Кнопка 'Add to favorites' видима и доступна; результат клика без авторизации не определён",
+      "priority": "low",
+      "type": "positive",
+      "technique": "positive_negative",
+      "rationale": "Действие не исследовано (limitations analysis): вероятно требует авторизации; отложено.",
+      "automation": {
+        "status": "skipped",
+        "reason": "Поведение не исследовано, вероятно требует авторизации; зафиксировано только visible/enabled"
+      }
+    }
+  ],
+  "promoted_at": "2026-11-27T13:05:00"
+}

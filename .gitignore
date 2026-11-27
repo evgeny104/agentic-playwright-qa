@@ -54,13 +54,9 @@ dist/
 build/
 *.egg-info/
 
-# Claude Code — публикуем CLAUDE.md, agents и commands как часть демо;
-# прячем только локальные настройки и память.
-.claude/settings.local.json
-.claude/memory/
+# Артефакты агентских запусков (run-изоляция, см. AGENTS.md)
+data/runs/
 
-# OpenAI Codex CLI — локальные автогенерированные копии агентов, не публикуем
-.codex/
 
 # Allure / coverage reports (generated)
 allure-results/

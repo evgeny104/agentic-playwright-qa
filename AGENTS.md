@@ -1,195 +1,148 @@
-# Как работать с агентами
+# PlaywrightDemo — правила проекта (Kimi Code)
 
-Инструкция по использованию AI-пайплайна в этом проекте: писать тесты через `metatrader-pom`, ревьюить через `metatrader-reviewer`, замыкать цикл через `/review-loop`.
+UI-автотесты для metatrader.com. Стек: Python 3.14 (`.venv`), Playwright 1.61 (sync API), pytest 9.1.1,
+pytest-playwright 0.8.0, allure-pytest 2.13.5. Архитектура — Page Object Model.
 
-## Предусловия
+Этот файл автоматически загружается в контекст Kimi Code и всех субагентов. Соблюдать без исключений.
 
-1. Установлен [Claude Code CLI](https://claude.com/claude-code).
-2. CLI запущен в корне проекта: `claude` в `C:\Users\eprok\PycharmProjects\PlaywrightDemo\`.
-3. При первом запуске агентов (или после правки `.claude/agents/*.md`) — **перезапусти CLI**: project-local агенты загружаются только при старте.
-
-Проверить, что агенты видны:
-```
-/agents
-```
-Должны быть в списке: `metatrader-pom`, `metatrader-reviewer`.
-
----
-
-## Три команды, которые нужны чаще всего
-
-### 1. Написать Page Object и тесты для новой страницы
+## Структура проекта
 
 ```
-Используя metatrader-pom, добавь Page Object и тесты для вкладки
-<Tab> акции <TICKER> (<exchange>) по образцу NVDA.
+pages/
+  base_page.py          # BasePage: _expect_visible/_expect_text/_expect_contains_text/_expect_url/_expect_page_title
+  symbol_base_page.py   # SymbolBasePage(BasePage): TABS, tab_link(), go_to_tab(), assert_all_tabs_visible()
+  <ticker>/             # <Ticker>BasePage(SymbolBasePage) + страницы вкладок тикера
+  search/               # HomePage
+tests/
+  <ticker>/conftest.py  # фикстуры вкладок по паттерну _open_page (регистрация _pages + pop в finally)
+  <ticker>/test_*.py    # @allure.feature на классе, @allure.title на методе
+data/
+  nvda/                 # тестовые данные
+  checklists/           # канонические checklist (JSON), коммитятся
+  runs/<run-id>/        # артефакты агентских запусков (в .gitignore)
+tools/                  # validate_artifact.py, check_traceability.py, check_line_length.py, schemas/
+.kimi-code/agents/      # qa-orchestrator, page-analyst, test-designer, test-automator, test-reviewer
+.kimi-code/skills/      # pw-page-analysis, pw-test-design, pw-pom-conventions, pw-review, pw-failure-triage
+conftest.py             # корневые фикстуры + screenshot-хук pytest_runtest_logreport
+screenshot_store.py     # реестр _pages: dict[str, Page]
+pytest.ini              # addopts = --headed
 ```
 
-Пример:
-```
-Используя metatrader-pom, добавь Page Object и тесты для вкладки
-Dividends акции TSLA (nasdaq) по образцу NVDA.
-```
+## Запуск тестов
 
-Что произойдёт:
-1. Агент прочитает эталоны (`pages/nvda/*`, `tests/nvda/*`).
-2. Создаст `pages/tsla/` и `tests/tsla/`.
-3. Прогонит `pytest tests/tsla/ -v` и починит до зелёного.
-4. Отчитается списком созданных файлов и summary pytest.
-
-### 2. Проверить код по правилам
-
-```
-Запусти metatrader-reviewer на pages/<ticker>/* и tests/<ticker>/*.
+```bash
+pytest tests/ -v                                # все тесты (headed, см. pytest.ini)
+pytest -o addopts="" tests/ -v                  # headless-прогон без правки pytest.ini
+pytest tests/ --alluredir=reports/allure_report # с отчётом Allure
+allure serve reports/allure_report              # просмотр отчёта
 ```
 
-Пример:
-```
-Запусти metatrader-reviewer на pages/tsla/* и tests/tsla/*.
-```
+Особенности окружения:
 
-Что получишь:
+- В корневом `conftest.py` задан `slow_mo: 1300` — каждое действие браузера замедлено осознанно (демо).
+- Флага `--headless` в pytest-playwright 0.8.0 нет; headless-режим — только через `-o addopts=""`.
+- Трассировка при разборе падений: добавить `--tracing=retain-on-failure` в команду запуска;
+  постоянно не включать.
 
-| поле | значение |
+## Правила написания тестов
+
+### 1. Локаторы — как видит пользователь
+
+Приоритет строго сверху вниз; следующий уровень допустим, только если верхний не даёт стабильного
+попадания:
+
+1. `get_by_role(..., name=...)` — ARIA-роль + доступное имя.
+2. `get_by_label(...)`.
+3. `get_by_text(...)` / `get_by_placeholder(...)`.
+4. CSS по семантическому тегу/атрибуту: `locator("h1")`, `locator("[aria-label=...]")`.
+5. Структурный CSS (`label.row` + `has_text`) — последний эшелон, с комментарием, почему.
+
+CSS-пути вида `div.container > span.btn-primary` и XPath запрещены без комментария-обоснования.
+
+### 2. Только web-first assertions, никаких sleep
+
+Все ожидания — `expect(locator).to_...` в тестах или `self._expect_*(...)` в Page Object.
+Запрещены `time.sleep(...)` и `page.wait_for_timeout(...)`.
+Исключение: `page.wait_for_load_state("networkidle")` допустим один раз при открытии страницы в фикстуре.
+
+### 3. Изоляция каждого теста
+
+Каждый тест получает собственный `Page` через фикстуру pytest-playwright. Нет общего state, нет
+зависимости от порядка выполнения. Фикстура регистрирует `_pages[request.node.nodeid] = page` и удаляет
+запись после yield (паттерн `_open_page` в `tests/nvda/conftest.py`).
+
+### 4. Никаких if/try в тестах
+
+Тест — один сценарий, одна ветка. `try/except` в тестах прячет реальную причину падения.
+В Page Object `try/except` допустим только для оборачивания в `AssertionError` (см. `BasePage._expect_*`).
+
+### 5. Проверяем поведение, не внутренности
+
+Ассерты — только на видимое пользователю: текст, видимость, URL, title. Запрещено проверять CSS-классы,
+точную HTML-структуру и внутренние атрибуты, не отражённые в UX.
+
+### 6. Браузер — через конфиг
+
+Браузер выбирается флагом `--browser chromium|firefox|webkit`, не хардкодится в тестах.
+
+### 7. Независимость от порядка выполнения
+
+Каждый тест проходит и в полном прогоне, и по отдельности, в любом порядке.
+
+### 8. Диагностика падений
+
+Скриншот при падении собирается хуком через `_pages`. Разбор падения: лог + скриншот + повторный
+прогон. Запрещено «чинить» падение добавлением sleep.
+
+## Жёсткие правила проекта
+
+1. Проверки в Page Object — только через `self._expect_*`. Голый `expect(...)` в POM запрещён;
+   в тестах допустим для простых smoke-проверок.
+2. Локаторы — только `@property`/методы внутри Page Object. В тестовых файлах локаторов нет.
+3. Allure-разметка: `@allure.step("...")` на публичных методах POM, `with allure.step("..."):` внутри
+   методов, `@allure.feature(...)` на тестовом классе, `@allure.title(...)` на тестовом методе.
+4. Каждый новый автотест связан с checklist: `@allure.label("checklist_id", "<TICKER>-<TAB>-NNN")`
+   строго декоратором на тест-методе (не на классе), с константными аргументами; один тест = один ID.
+5. Новый тикер = `pages/<ticker>/<ticker>_page.py` с `<Ticker>BasePage(SymbolBasePage)` и атрибутами
+   `BASE_URL`, `URL`, `_URL_PATTERN`, `symbol_heading`. Проверка URL — `self._expect_url(self._URL_PATTERN, ...)`.
+6. Язык: `@allure.step`, `description=`, `AssertionError` — на русском; код и имена — на английском.
+7. URL-паттерны — через `re.compile`, фрагмент пути без `^`/`$`, кроме случаев точного соответствия.
+8. Эталоны стиля: `pages/base_page.py`, `pages/symbol_base_page.py`, `pages/nvda/**`, `pages/aapl/**`,
+   `pages/search/**`, `tests/nvda/**`. Если новый тикер требует правки общего кода — расширяй
+   `BasePage`/`SymbolBasePage`, а не копируй логику в `<ticker>_page.py`.
+9. Запрещены: async-API Playwright; `time.sleep`/`wait_for_timeout` в прикладном коде; голый `assert`
+   в POM; комментарии `# TODO`, `# FIXME`.
+10. Длина строки — не более 121 символа во всех создаваемых и изменяемых файлах (Python, Markdown,
+    JSON, YAML, TOML и другие текстовые; табуляция считается за 1 символ).
+
+## Защищённые файлы
+
+Не изменять без отдельного согласования: корневой `conftest.py`, `pytest.ini`, `screenshot_store.py`,
+`requirements.txt`, эталонные файлы из правила 8 (кроме расширения общей функциональности).
+
+## AI-пайплайн (Kimi Code)
+
+Покрытие страниц тестами выполняется агентской системой. Запуск: `kimi --agent qa-orchestrator`,
+далее задача естественным языком: URL + что проверить.
+
+| Агент | Роль |
 |---|---|
-| таблица находок | `path:line / severity / правило / описание / рекомендация` |
-| severity | `blocker` / `major` / `minor` / `nit` |
-| вердикт | `approve` / `request changes` / `reject` |
+| `qa-orchestrator` | main-агент: выбор workflow, quality gates, итоговый отчёт |
+| `page-analyst` | исследование страницы и DOM, артефакт `analysis.json` |
+| `test-designer` | техники тест-дизайна, артефакт `checklist.json` |
+| `test-automator` | создание POM и тестов, прогон pytest |
+| `test-reviewer` | независимое read-only ревью checklist и кода |
 
-Reviewer **не правит код**, только показывает нарушения. Исправления — через writer-а.
+Правила взаимодействия:
 
-### 3. Автоцикл до чистого approve
+- Субагенты вызываются строго последовательно, по одному; следующий — после Gate-проверки предыдущего.
+- Контекст между агентами — только файловые артефакты в `data/runs/<run-id>/`, не история диалога.
+- run-id: `YYYYMMDD-HHMMSS-<slug>-<rand4>`; артефакты запуска — только в `data/runs/<run-id>/`.
+- Канонический checklist после approve — `data/checklists/<ticker>/<tab>.json`; при Extend Coverage
+  run-версия checklist — полная актуальная версия канонического (все старые пункты + новые).
+- Максимум 3 итерации ревью-правок; далее — стоп с отчётом по оставшимся находкам.
+- Успех заявляется только с реальным логом pytest; «зелёный без прогона» запрещён.
+- Режим разрешений: Ask When Needed; для `pytest`/`ruff`/Write — «Approve for this session».
 
-```
-/review-loop pages/<ticker>/ tests/<ticker>/
-```
-
-Пример:
-```
-/review-loop pages/tsla/ tests/tsla/
-```
-
-Что произойдёт:
-```
-reviewer → если approve, стоп ✅
-       → если request changes:
-             writer правит
-             pytest прогоняется
-             если упал — стоп ❌
-             если зелёный — reviewer снова
-       → max 3 итерации, потом стоп
-```
-
----
-
-## Полный сценарий: покрыть новый тикер с нуля
-
-```
-# 1. Запустить write
-Используя metatrader-pom, добавь Page Object и тесты для вкладки
-Overview акции META (nasdaq) по образцу NVDA.
-
-# 2. Прогнать автоцикл ревью
-/review-loop pages/meta/ tests/meta/
-
-# 3. Посмотреть allure (локально)
-allure serve reports/allure_report
-```
-
----
-
-## Когда какой инструмент использовать
-
-| Задача | Инструмент |
-|---|---|
-| Новый тикер / новая вкладка metatrader.com | `metatrader-pom` |
-| Правка существующего POM-файла metatrader | `metatrader-pom` |
-| Проверить, что я написал руками, соответствует правилам | `metatrader-reviewer` |
-| Полный цикл «написать + довести до approve» | `metatrader-pom` + `/review-loop` |
-| Общий поиск по кодовой базе («где определено…») | `Explore` (встроенный) |
-| Планирование крупного рефакторинга | `Plan` (встроенный) |
-| Создать нового агента | `prompt-engineer` (встроенный) |
-| Playwright-код для другого сайта | `playwright-pom-automator` (user-level) |
-
----
-
-## Правила, которым подчиняется агент
-
-Все правила — в [`CLAUDE.md`](./CLAUDE.md). Файл автоматически попадает в контекст каждого субагента, запускаемого в этом проекте. Если нужно изменить правила — правь только его, агенты не трогай.
-
-Структура `CLAUDE.md`:
-- **10 правил** написания тестов (адаптировано из Playwright best practices).
-- **9 жёстких правил проекта** — специфика POM этого репо (`_expect_*`, `_pages[request.node.nodeid]`, запретный список файлов).
-- **Чеклист готовности задачи** — писатель сверяется перед отдачей.
-
----
-
-## Что НЕ будет трогать агент
-
-Запрещены к правке (прописано в `CLAUDE.md`):
-- `pages/base_page.py`
-- `pages/nvda/**`, `pages/search/**`, `tests/nvda/**`
-- `pytest.ini`, `requirements.txt`, корневой `conftest.py`
-- `screenshot_store.py`
-
-Если агент видит, что находка требует правки в этих файлах — он помечает её `wontfix / grandfathered` и обосновывает.
-
----
-
-## Создать своего агента
-
-Через встроенный `prompt-engineer`:
-
-```
-Используй prompt-engineer. Напиши промпт для нового агента <имя>
-под задачу <что делает>. Контекст проекта: <стек, конвенции>.
-Положи в .claude/agents/<имя>.md.
-```
-
-После создания — **перезапусти CLI**, иначе агент не подхватится.
-
-Структура файла:
-```markdown
----
-name: имя-через-дефис
-description: короткое описание + 2-3 <example> блока
-model: sonnet | opus | haiku
-color: любой
----
-
-Ты — <роль>.
-
-# Источник правил
-Корневой `CLAUDE.md`. При конфликте — приоритет у него.
-
-# Процесс
-1. ...
-2. ...
-
-# Формат ответа
-...
-
-# Чего НЕ делать
-- ...
-```
-
----
-
-## Траблшутинг
-
-| Симптом | Причина | Фикс |
-|---|---|---|
-| `Agent type 'metatrader-pom' not found` | Project-local агент не загружен в текущую сессию | Перезапусти `claude` CLI |
-| Агент пишет код «вообще» вместо стиля проекта | Он не прочитал `CLAUDE.md` или эталоны | В промте явно: «прочитай pages/nvda/* перед работой» |
-| Reviewer повторяет находку, которая grandfathered | Нет контекста прошлой итерации | В промте: «finding X — wontfix, не повторяй» |
-| `/review-loop` крутится без прогресса | Writer не может исправить без нарушения правил | Проверь логи — обычно он сам останавливается на `reject` или skipped |
-| Pytest упал после правок writer-а | Писатель сломал тесты, пытаясь угодить reviewer-у | Откати последний виток, усили промпт: «не ломать существующие ассерты» |
-
----
-
-## Как работать правильно
-
-1. **Не правь код агентами молча** — читай отчёт, принимай решение, что оставить.
-2. **Если агент предлагает странное** — не борись с ним, посмотри в `CLAUDE.md`: правило либо отсутствует, либо нечёткое. Правь правило, а не промпт.
-3. **Reviewer не всегда прав** — это предложения, не вето. Grandfathered-находки нормальны.
-4. **Прогоняй `/review-loop` перед коммитом** — дешёвый гейт качества.
+Workflow: Create Tests (полный цикл), Review Existing, Extend Coverage, Fix Failed Tests —
+оркестратор выбирает по формулировке задачи.

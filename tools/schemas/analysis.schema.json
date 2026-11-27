@@ -1,0 +1,57 @@
+{
+  "type": "object",
+  "required": ["run_id", "url", "analyzed_at", "page", "elements", "scenarios"],
+  "additionalProperties": false,
+  "properties": {
+    "run_id": {
+      "type": "string",
+      "pattern": "^\\d{8}-\\d{6}-[a-z0-9]+(-[a-z0-9]+)*-[0-9a-f]{4}$"
+    },
+    "url": {"type": "string"},
+    "analyzed_at": {"type": "string"},
+    "page": {
+      "type": "object",
+      "required": ["title", "final_url"],
+      "additionalProperties": false,
+      "properties": {
+        "title": {"type": "string"},
+        "final_url": {"type": "string"}
+      }
+    },
+    "elements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "kind", "name"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {"type": "string", "pattern": "^el-\\d{2,}$"},
+          "kind": {
+            "type": "string",
+            "enum": ["link", "button", "input", "heading", "table", "text", "image", "form", "other"]
+          },
+          "name": {"type": "string"},
+          "selector_hint": {"type": "string"},
+          "states": {"type": "array", "items": {"type": "string"}},
+          "notes": {"type": "string"}
+        }
+      }
+    },
+    "scenarios": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "kind", "description"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {"type": "string", "pattern": "^sc-\\d{2,}$"},
+          "kind": {"type": "string", "enum": ["positive", "negative"]},
+          "description": {"type": "string"},
+          "elements": {"type": "array", "items": {"type": "string"}}
+        }
+      }
+    },
+    "dependencies": {"type": "array", "items": {"type": "string"}},
+    "limitations": {"type": "string"}
+  }
+}

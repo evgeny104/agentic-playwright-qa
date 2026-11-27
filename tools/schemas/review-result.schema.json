@@ -1,0 +1,30 @@
+{
+  "type": "object",
+  "required": ["schema", "run_id", "verdict", "findings", "summary"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {"type": "string", "enum": ["review-result"]},
+    "run_id": {
+      "type": "string",
+      "pattern": "^\\d{8}-\\d{6}-[a-z0-9]+(-[a-z0-9]+)*-[0-9a-f]{4}$"
+    },
+    "verdict": {"type": "string", "enum": ["approve", "request_changes", "reject"]},
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["path", "line", "severity", "rule", "description", "recommendation"],
+        "additionalProperties": false,
+        "properties": {
+          "path": {"type": "string"},
+          "line": {"type": "integer"},
+          "severity": {"type": "string", "enum": ["blocker", "major", "minor", "nit"]},
+          "rule": {"type": "string"},
+          "description": {"type": "string"},
+          "recommendation": {"type": "string"}
+        }
+      }
+    },
+    "summary": {"type": "string"}
+  }
+}
