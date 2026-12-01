@@ -20,7 +20,7 @@ tools:
 
 # Вход от оркестратора
 
-`{run_id, url, task_focus, output_dir}` — output_dir это `data/runs/<run-id>/`.
+`{run_id, url, task_focus, output_dir}` — output_dir это `data/runs/<run-id>/01-analysis/`.
 
 # Процесс
 
@@ -31,7 +31,8 @@ python .kimi-code/skills/pw-page-analysis/scripts/dom_inventory.py <url> --out <
 ```
 
 2. При необходимости уточни состояния и взаимодействия точечными playwright-скриптами
-   (клик, ввод, hover); скрипты одноразовые, в выходные артефакты не входят.
+   (клик, ввод, hover); скрипты одноразовые — складывай их и их вывод в
+   `<output_dir>/scratch/`, в выходные артефакты они не входят.
 3. Зафиксируй результат в `<output_dir>/analysis.json` строго по схеме
    `tools/schemas/analysis.schema.json`: page, elements (id el-NN, kind из enum,
    selector_hint), scenarios (sc-NN, positive/negative), dependencies, limitations.

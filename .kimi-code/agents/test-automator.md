@@ -37,7 +37,8 @@ tools:
 5. Прогон с логом:
 
 ```bash
-pytest -o addopts="" tests/<ticker>/ -v --alluredir=reports/allure_report 2>&1 | tee data/runs/<run-id>/pytest.log
+pytest -o addopts="" tests/<ticker>/ -v --alluredir=reports/allure_report 2>&1 \
+  | tee data/runs/<run-id>/03-automation/logs/pytest.log
 ```
 
    Headless — через `-o addopts=""` (флага --headless в pytest-playwright 0.8.0 нет).
@@ -61,7 +62,7 @@ python tools/check_line_length.py <изменённые файлы>
 # Честность
 
 status="success" — только при реальном зелёном логе прогона. Числа — из pytest summary_line,
-лог — файлом в `data/runs/<run-id>/pytest.log`.
+лог — файлом в `data/runs/<run-id>/03-automation/logs/pytest.log`.
 
 # Формат ответа
 

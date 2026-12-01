@@ -33,4 +33,4 @@ tools:
 Последнее сообщение — только fenced-блок json по `tools/schemas/review-result.schema.json`:
 schema="review-result", run_id, verdict (approve | request_changes | reject), findings[]
 (path, line, severity: blocker|major|minor|nit, rule, description, recommendation), summary.
-Оркестратор сам сохранит его в review.json — файлы ты не создаёшь.
+Оркестратор сам сохранит его в `04-review/round-<N>.json` — файлы ты не создаёшь.

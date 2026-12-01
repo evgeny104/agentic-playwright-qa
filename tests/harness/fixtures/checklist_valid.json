@@ -1,0 +1,27 @@
+{
+  "run_id": "20261201-120000-demo-tab-ab12",
+  "source_analysis": {
+    "path": "data/runs/20261201-120000-demo-tab-ab12/01-analysis/analysis.json",
+    "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+  },
+  "target": {
+    "ticker": "demo",
+    "tab": "tab",
+    "url": "https://example.com/"
+  },
+  "items": [
+    {
+      "id": "DEMO-TAB-001",
+      "title": "Страница открывается",
+      "description": "Проверка загрузки страницы",
+      "preconditions": [],
+      "steps": ["Открыть URL страницы"],
+      "expected": "Заголовок страницы виден",
+      "priority": "high",
+      "type": "positive",
+      "technique": "equivalence_partitioning",
+      "rationale": "Базовый smoke-сценарий",
+      "automation": {"status": "manual"}
+    }
+  ]
+}

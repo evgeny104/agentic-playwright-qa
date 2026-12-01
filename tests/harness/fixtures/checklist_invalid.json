@@ -1,0 +1,26 @@
+{
+  "run_id": "bad-run-id",
+  "source_analysis": {
+    "path": "data/runs/x/analysis.json",
+    "sha256": "не-hex"
+  },
+  "target": {
+    "ticker": "demo",
+    "tab": "tab",
+    "url": "https://example.com/"
+  },
+  "items": [
+    {
+      "id": "demo-tab-001",
+      "title": "Страница открывается",
+      "description": "Проверка загрузки страницы",
+      "preconditions": [],
+      "steps": ["Открыть URL страницы"],
+      "expected": "Заголовок страницы виден",
+      "priority": "critical",
+      "type": "positive",
+      "technique": "equivalence_partitioning",
+      "automation": {"status": "manual"}
+    }
+  ]
+}

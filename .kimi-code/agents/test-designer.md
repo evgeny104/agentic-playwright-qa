@@ -19,7 +19,8 @@ tools:
 
 # Вход от оркестратора
 
-`{run_id, analysis_path, task, canonical_checklist_path?}`.
+`{run_id, analysis_path, task, output_dir, canonical_checklist_path?}` — output_dir это
+`data/runs/<run-id>/02-design/`.
 
 # Процесс
 
@@ -35,6 +36,7 @@ tools:
    technique, rationale, automation. На старте automation.status = "manual";
    заведомо неавтоматизируемое — "skipped" с reason.
 5. Запиши `<output_dir>/checklist.json` строго по `tools/schemas/checklist.schema.json`.
+   Служебные скрипты (правки checklist и т.п.) складывай в `<output_dir>/scratch/`.
    source_analysis — путь и sha256 analysis.json текущего запуска:
 
 ```bash

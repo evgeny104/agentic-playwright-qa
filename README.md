@@ -11,6 +11,7 @@ UI-автотесты для [metatrader.com](https://www.metatrader.com/). Pyth
 ```bash
 pip install -r requirements.txt
 playwright install chromium
+python tools/hooks/install.py   # подключить хуки Kimi Code (guard + lint на Edit/Write)
 ```
 
 ## Запуск тестов
@@ -54,13 +55,21 @@ pages/
 
 tests/
   search/  nvda/  aapl/  tsla/
+  harness/            # регрессионные тесты самого harness (хуки, runner, валидаторы)
 
 data/
   nvda/               # тестовые данные
   checklists/         # канонические checklist (JSON), коммитятся
-  runs/<run-id>/      # артефакты агентских запусков (в .gitignore)
+  runs/<run-id>/      # артефакты агентских запусков (в .gitignore), по фазам:
+                      #   01-analysis/ 02-design/ 03-automation/ 04-review/
+                      #   + run.json, gates.jsonl, run-report.json
 
-tools/                # validate_artifact.py, check_traceability.py, check_line_length.py, schemas/
+evals/                # эталонные ожидания ранов для tools/eval_run.py
+
+tools/                # pipeline.py (runner: init/gate/status/promote/finish),
+                      # validate_artifact.py, check_traceability.py, check_line_length.py,
+                      # run_report.py, eval_run.py, schemas/
+  hooks/              # хуки Kimi Code: pre_write_guard.py, post_write_lint.py, install.py
 .kimi-code/
   agents/             # qa-orchestrator, page-analyst, test-designer, test-automator, test-reviewer
   skills/             # pw-page-analysis, pw-test-design, pw-pom-conventions, pw-review, pw-failure-triage
@@ -77,13 +86,18 @@ tools/                # validate_artifact.py, check_traceability.py, check_line_
 URL + задача
      │
      ▼
-qa-orchestrator ── gates A–D ── run-id, артефакты в data/runs/<run-id>/
+qa-orchestrator ── runner tools/pipeline.py ── gates A–D, data/runs/<run-id>/
      │ последовательно, по одному
-     ├─► page-analyst    → analysis.json (DOM-инвентарь, сценарии)
-     ├─► test-designer   → checklist.json (техники тест-дизайна, ID <TICKER>-<TAB>-NNN)
-     ├─► test-automator  → pages/<ticker>/, tests/<ticker>/, прогон pytest
-     └─► test-reviewer   → вердикт approve / request_changes / reject (read-only)
+     ├─► page-analyst    → 01-analysis/  (analysis.json, DOM-инвентарь, сценарии)
+     ├─► test-designer   → 02-design/    (checklist.json, ID <TICKER>-<TAB>-NNN)
+     ├─► test-automator  → 03-automation/ (pages/, tests/, прогон pytest, логи)
+     └─► test-reviewer   → 04-review/    (вердикт approve / request_changes / reject)
 ```
+
+Механика пайплайна — в коде runner'а `tools/pipeline.py` (init / gate / status / promote /
+finish), а не в промпте: он генерирует run-id, создаёт структуру рана, выполняет все
+проверки gates, пишет журнал `gates.jsonl`, следит за лимитом итераций ревью и собирает
+телеметрию `run-report.json`.
 
 ### Как запускать
 
@@ -102,10 +116,33 @@ Fix Failed Tests), прогоняет quality gates между агентами 
 
 | Инструмент | Назначение |
 |---|---|
+| `tools/pipeline.py` | Runner пайплайна: init рана, gates A–D, status, promote checklist, телеметрия |
 | `tools/validate_artifact.py` | Валидация артефактов агентов по JSON Schema (`tools/schemas/`) |
 | `tools/check_traceability.py` | Двусторонняя сверка checklist ↔ тесты по `@allure.label("checklist_id", ...)` |
 | `tools/check_line_length.py` | Лимит 121 символ для всех изменённых текстовых файлов |
+| `tools/run_report.py` | Агрегация телеметрии рана в `run-report.json` |
+| `tools/eval_run.py` | Сверка реального рана с эталонными ожиданиями из `evals/` |
 | `ruff check` | Python-линт (line-length = 121, E501) |
+
+### Хуки Kimi Code
+
+Хуки из `tools/hooks/` регистрируются в пользовательском конфиге Kimi Code
+(`python tools/hooks/install.py` после клонирования) и активны только в этом проекте:
+
+- **pre_write_guard** — блокирует изменение защищённых файлов (`conftest.py`, `pytest.ini`,
+  `screenshot_store.py`, `requirements.txt`);
+- **post_write_lint** — после каждой записи `*.py` в `pages/`, `tests/`, `tools/`: ruff,
+  запрещённые паттерны (sleep, async-API, TODO/FIXME, XPath, голый expect/assert в POM),
+  длина строки.
+
+### Регрессионные проверки harness
+
+Любая правка промптов, скиллов, хуков или `tools/` прогоняется через:
+
+```bash
+pytest -o addopts="" tests/harness/ -v              # юнит-тесты + золотые фикстуры
+python tools/eval_run.py evals/tsla-overview.json   # сверка реального рана с эталоном
+```
 
 ### Принципы пайплайна
 

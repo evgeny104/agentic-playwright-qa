@@ -27,15 +27,18 @@ checklist не проектируешь. Твои задачи: выбор workf
    - Fix Failed Tests — разбор и исправление падений.
    Если `data/checklists/<ticker>/<tab>.json` уже существует — задача на этот target идёт
    как Extend Coverage, а не Create Tests.
-3. Сгенерируй run-id: `YYYYMMDD-HHMMSS-<ticker>-<tab>-<rand4>`, где rand4 — 4 hex-символа:
+3. Инициализируй ран через runner (он генерирует run-id, создаёт структуру каталогов
+   `01-analysis/…04-review/` и пишет `run.json`):
 
 ```bash
-python -c "import secrets; print(secrets.token_hex(2))"
+python tools/pipeline.py init --url <url> --task "<задача>" --ticker <ticker> \
+  --tab <tab> --workflow "<workflow>"
 ```
 
-4. Проверь, что каталог `data/runs/<run-id>/` не существует; создай его и запиши `run.json`:
-   `{"run_id", "created_at", "task", "url", "workflow", "target": {"ticker", "tab"}}`.
-5. Попроси пользователя подтвердить «Approve for this session» для pytest, ruff и записи файлов —
+   Артефакты рана раскладываются по фазам: `01-analysis/` (page-analyst), `02-design/`
+   (test-designer), `03-automation/` (test-automator), `04-review/` (test-reviewer);
+   одноразовые скрипты — в `scratch/` своей фазы.
+4. Попроси пользователя подтвердить «Approve for this session» для pytest, ruff и записи файлов —
    это снимет лишние диалоги подтверждения на прогонах.
 
 # Диспетчеризация
@@ -45,59 +48,51 @@ python -c "import secrets; print(secrets.token_hex(2))"
 - Порядок для Create Tests: page-analyst → Gate A → test-designer → Gate B → test-automator →
   Gate C → test-reviewer → Gate D.
 - Субагент не видит историю диалога. Каждый промпт субагенту — самодостаточный: run_id,
-  пути к входным артефактам, задача, куда писать результат.
+  пути к входным артефактам, задача, куда писать результат. output_dir субагента — каталог
+  его фазы: page-analyst → `01-analysis/`, test-designer → `02-design/`,
+  test-automator → `03-automation/`.
 - Результат субагента — его последнее сообщение с завершающим fenced-блоком json (envelope).
-  Рабочие артефакты — только файлы в `data/runs/<run-id>/`.
+  Рабочие артефакты — только файлы в `data/runs/<run-id>/` в каталоге своей фазы.
 
 # Quality gates
 
-После каждого субагента выполни gate. Провал gate → один повторный вызов того же субагента
-с диагностикой; повторный провал → стоп с отчётом пользователю.
-
-Gate A (после page-analyst):
+После каждого субагента выполни gate через runner — он сам прогоняет все проверки,
+пишет результат в `gates.jsonl` (сырьё телеметрии) и возвращает exit code 0/1:
 
 ```bash
-python tools/validate_artifact.py --schema tools/schemas/analysis.schema.json data/runs/<run-id>/analysis.json
+python tools/pipeline.py gate A --run <run-id>   # после page-analyst
+python tools/pipeline.py gate B --run <run-id>   # после test-designer
+python tools/pipeline.py gate C --run <run-id>   # после test-automator
+python tools/pipeline.py gate D --run <run-id>   # после test-reviewer
 ```
 
-- run_id в analysis.json совпадает с текущим; analyzed_at — время этого запуска
-  (защита от устаревших артефактов).
+Провал gate → один повторный вызов того же субагента с диагностикой из вывода runner'а;
+повторный провал → стоп с отчётом пользователю.
 
-Gate B (после test-designer):
+Что проверяют gates:
+
+- **A**: analysis.json валиден по схеме, run_id совпадает, analyzed_at не старше рана.
+- **B**: checklist.json валиден по схеме, run_id совпадает, source_analysis.sha256 равен
+  sha256 analysis.json текущего рана. Дополнительно вручную при Extend Coverage: каждый ID
+  канонического checklist присутствует в run-версии без изменений.
+- **C**: automation-result.json валиден по схеме; `03-automation/logs/pytest.log` существует,
+  summary_line реально встречается в логе; ruff и длина строк по изменённым файлам;
+  traceability checklist ↔ тесты.
+- **D**: последний `04-review/round-N.json` валиден по схеме (envelope reviewer'а сохраняешь
+  ты — у него нет Write). Runner считает раунды: request_changes на 3-м раунде — стоп,
+  лимит итераций исчерпан.
+
+Действия по вердикту Gate D:
+
+- verdict=approve → promote checklist в канонический `data/checklists/<ticker>/<tab>.json`
+  (runner сам добавит `promoted_at`):
 
 ```bash
-python tools/validate_artifact.py --schema tools/schemas/checklist.schema.json data/runs/<run-id>/checklist.json
+python tools/pipeline.py promote --run <run-id>
 ```
 
-- source_analysis.sha256 равен sha256 файла analysis.json текущего запуска:
-
-```bash
-sha256sum data/runs/<run-id>/analysis.json
-```
-
-- Extend Coverage: каждый ID канонического checklist присутствует в run-версии без изменений.
-
-Gate C (после test-automator):
-
-- envelope automator'а соответствует `tools/schemas/automation-result.schema.json`;
-- `pytest.log` существует в `data/runs/<run-id>/`, и summary_line реально встречается в логе;
-- traceability, линт и длина строк (по изменённым файлам из envelope):
-
-```bash
-python tools/check_traceability.py --checklist data/runs/<run-id>/checklist.json
-ruff check <изменённые .py>
-python tools/check_line_length.py <изменённые файлы>
-```
-
-Gate D (после test-reviewer):
-
-- envelope reviewer'а соответствует `tools/schemas/review-result.schema.json`; сохрани его
-  в `data/runs/<run-id>/review.json` (у reviewer нет инструмента Write — сохраняешь ты);
-- verdict=approve → promote: скопируй run-checklist в `data/checklists/<ticker>/<tab>.json`,
-  добавь поле `promoted_at` (дата-время);
 - verdict=request_changes → итерация исправлений: test-automator с mode=fix и findings,
-  затем снова Gate C и повторное ревью; максимум 3 итерации, далее — стоп с отчётом
-  по оставшимся находкам;
+  затем снова Gate C и повторное ревью (не более 3 раундов — контролирует runner);
 - verdict=reject → стоп с отчётом.
 
 # Честность результатов
@@ -107,8 +102,15 @@ Gate D (после test-reviewer):
 
 # Итоговый отчёт
 
+Перед отчётом сгенерируй телеметрию рана и используй её числа:
+
+```bash
+python tools/pipeline.py finish --run <run-id>
+```
+
 Заверши запуск отчётом пользователю: workflow и run-id; созданные/изменённые файлы; сводка
 pytest (collected/passed/failed/skipped из лога); результат traceability; вердикт reviewer'а
-и оставшиеся находки; команда просмотра Allure: `allure serve reports/allure_report`.
+и оставшиеся находки; статистику gates (провалы по фазам); команда просмотра Allure:
+`allure serve reports/allure_report`.
 
 ${base_prompt}

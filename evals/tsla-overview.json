@@ -1,0 +1,11 @@
+{
+  "name": "tsla-overview-create-tests",
+  "run_id": "20261127-123438-tsla-overview-3917",
+  "comment": "Эталонный прогон Create Tests вкладки Overview TSLA (2026-11-27).",
+  "expect": {
+    "phases_done": ["01-analysis", "02-design", "03-automation", "04-review"],
+    "pytest": {"failed": 0, "passed_min": 16},
+    "review": {"final_verdict": "approve", "rounds_max": 3},
+    "gates": {"failures_max": 0}
+  }
+}

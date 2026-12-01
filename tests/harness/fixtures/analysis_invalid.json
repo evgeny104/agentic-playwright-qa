@@ -1,0 +1,15 @@
+{
+  "run_id": "20261201-120000-demo-tab-ab12",
+  "url": "https://example.com/",
+  "analyzed_at": "2026-12-01T12:05:00",
+  "page": {
+    "title": "Demo",
+    "final_url": "https://example.com/"
+  },
+  "elements": [
+    {"id": "el-1", "kind": "dropdown", "name": "Меню"}
+  ],
+  "scenarios": [
+    {"id": "sc-1", "kind": "neutral", "description": "Что-то", "elements": ["el-01"]}
+  ]
+}
