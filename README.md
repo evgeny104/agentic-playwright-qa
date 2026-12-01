@@ -105,12 +105,9 @@ finish), а не в промпте: он генерирует run-id, созда
 kimi --agent qa-orchestrator
 ```
 
-Далее задача естественным языком, например: «Покрой тестами вкладку Overview акции TSLA
-(nasdaq), URL https://www.metatrader.com/en/symbols/nasdaq/tsla».
-
-Оркестратор сам выбирает workflow (Create Tests / Extend Coverage / Review Existing /
-Fix Failed Tests), прогоняет quality gates между агентами и возвращает итоговый отчёт
-с реальным логом pytest. Максимум 3 итерации ревью-правок.
+Задача — естественным языком (URL + что проверить). Workflow (Create Tests / Extend
+Coverage / Review Existing / Fix Failed Tests), команды runner'а, хуки, телеметрия
+и регрессионные проверки — в руководстве [`GUIDE.md`](./GUIDE.md).
 
 ### Контроль качества
 
@@ -123,26 +120,6 @@ Fix Failed Tests), прогоняет quality gates между агентами 
 | `tools/run_report.py` | Агрегация телеметрии рана в `run-report.json` |
 | `tools/eval_run.py` | Сверка реального рана с эталонными ожиданиями из `evals/` |
 | `ruff check` | Python-линт (line-length = 121, E501) |
-
-### Хуки Kimi Code
-
-Хуки из `tools/hooks/` регистрируются в пользовательском конфиге Kimi Code
-(`python tools/hooks/install.py` после клонирования) и активны только в этом проекте:
-
-- **pre_write_guard** — блокирует изменение защищённых файлов (`conftest.py`, `pytest.ini`,
-  `screenshot_store.py`, `requirements.txt`);
-- **post_write_lint** — после каждой записи `*.py` в `pages/`, `tests/`, `tools/`: ruff,
-  запрещённые паттерны (sleep, async-API, TODO/FIXME, XPath, голый expect/assert в POM),
-  длина строки.
-
-### Регрессионные проверки harness
-
-Любая правка промптов, скиллов, хуков или `tools/` прогоняется через:
-
-```bash
-pytest -o addopts="" tests/harness/ -v              # юнит-тесты + золотые фикстуры
-python tools/eval_run.py evals/tsla-overview.json   # сверка реального рана с эталоном
-```
 
 ### Принципы пайплайна
 
