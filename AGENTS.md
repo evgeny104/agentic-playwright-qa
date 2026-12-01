@@ -24,7 +24,7 @@ data/
   checklists/           # канонические checklist (JSON), коммитятся
   runs/<run-id>/        # артефакты агентских запусков (в .gitignore), структура — по фазам:
     run.json            # метаданные рана
-    gates.jsonl         # журнал gate-проверок оркестратора (по строке на попытку)
+    gates.jsonl         # журнал gate-проверок (пишет tools/pipeline.py)
     run-report.json     # телеметрия рана, генерируется tools/run_report.py
     01-analysis/        # page-analyst: analysis.json, analysis.md, dom_inventory.json, scratch/
     02-design/          # test-designer: checklist.json, scratch/ (служебные скрипты)
@@ -50,6 +50,13 @@ pytest tests/ --alluredir=reports/allure_report # с отчётом Allure
 allure serve reports/allure_report              # просмотр отчёта
 ```
 
+Особенности окружения:
+
+- В корневом `conftest.py` задан `slow_mo: 1300` — каждое действие браузера замедлено осознанно (демо).
+- Флага `--headless` в pytest-playwright 0.8.0 нет; headless-режим — только через `-o addopts=""`.
+- Трассировка при разборе падений: добавить `--tracing=retain-on-failure` в команду запуска;
+  постоянно не включать.
+
 ## Регрессионные проверки harness
 
 Любая правка промптов агентов, скиллов, хуков или инструментов `tools/` прогоняется
@@ -62,13 +69,6 @@ python tools/eval_run.py evals/tsla-overview.json  # уровень 3: свер�
 
 Уровень 3 запускается вручную после реального рана пайплайна: спека в `evals/` ссылается
 на run-id и фиксирует пороги (фазы done, pytest failed=0, вердикт, лимит провалов gates).
-
-Особенности окружения:
-
-- В корневом `conftest.py` задан `slow_mo: 1300` — каждое действие браузера замедлено осознанно (демо).
-- Флага `--headless` в pytest-playwright 0.8.0 нет; headless-режим — только через `-o addopts=""`.
-- Трассировка при разборе падений: добавить `--tracing=retain-on-failure` в команду запуска;
-  постоянно не включать.
 
 ## Правила написания тестов
 
@@ -186,9 +186,10 @@ CSS-пути вида `div.container > span.btn-primary` и XPath запреще
 
 - Субагенты вызываются строго последовательно, по одному; следующий — после Gate-проверки предыдущего.
 - Контекст между агентами — только файловые артефакты в `data/runs/<run-id>/`, не история диалога.
-- run-id: `YYYYMMDD-HHMMSS-<slug>-<rand4>`; артефакты запуска — только в `data/runs/<run-id>/`,
-  разложенные по фазам (`01-analysis/`, `02-design/`, `03-automation/`, `04-review/`);
-  одноразовые probe-скрипты и их вывод — в `scratch/` своей фазы.
+- run-id: `YYYYMMDD-HHMMSS-<ticker>-<tab>-<rand4>` (генерирует `tools/pipeline.py init`);
+  артефакты запуска — только в `data/runs/<run-id>/`, разложенные по фазам
+  (`01-analysis/`, `02-design/`, `03-automation/`, `04-review/`); одноразовые
+  probe-скрипты и их вывод — в `scratch/` своей фазы.
 - Канонический checklist после approve — `data/checklists/<ticker>/<tab>.json`; при Extend Coverage
   run-версия checklist — полная актуальная версия канонического (все старые пункты + новые).
 - Максимум 3 итерации ревью-правок; далее — стоп с отчётом по оставшимся находкам.

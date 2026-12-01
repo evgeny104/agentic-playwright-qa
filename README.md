@@ -4,6 +4,14 @@ UI-автотесты для [metatrader.com](https://www.metatrader.com/). Pyth
 
 **Стек:** Python 3.14 • Playwright 1.61 • pytest 9.1.1 • Allure 2.13.5
 
+## Документация
+
+| Файл | Назначение | Для кого |
+|---|---|---|
+| `README.md` | Обзор, установка, запуск тестов, ссылки | все, кто открыл репозиторий |
+| `GUIDE.md` | Управление системой: пайплайн, runner, хуки, evals | ты и коллеги |
+| `AGENTS.md` | Правила и конвенции | агенты (грузится в их контекст) |
+
 ---
 
 ## Установка
@@ -60,9 +68,7 @@ tests/
 data/
   nvda/               # тестовые данные
   checklists/         # канонические checklist (JSON), коммитятся
-  runs/<run-id>/      # артефакты агентских запусков (в .gitignore), по фазам:
-                      #   01-analysis/ 02-design/ 03-automation/ 04-review/
-                      #   + run.json, gates.jsonl, run-report.json
+  runs/<run-id>/      # артефакты агентских запусков (в .gitignore; структура — в GUIDE.md)
 
 evals/                # эталонные ожидания ранов для tools/eval_run.py
 
