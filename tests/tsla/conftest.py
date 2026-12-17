@@ -3,6 +3,7 @@ import pytest
 from playwright.sync_api import Page
 
 from pages.tsla.overview_page import TslaOverviewPage
+from pages.tsla.statistics_page import TslaStatisticsPage
 from screenshot_store import _pages
 
 
@@ -24,3 +25,8 @@ def _open_page(page: Page, request, page_object_cls, step_title: str):
 @pytest.fixture
 def tsla_overview(page: Page, request) -> TslaOverviewPage:
     yield from _open_page(page, request, TslaOverviewPage, "Открываем вкладку Overview TSLA")
+
+
+@pytest.fixture
+def tsla_statistics(page: Page, request) -> TslaStatisticsPage:
+    yield from _open_page(page, request, TslaStatisticsPage, "Открываем вкладку Statistics TSLA")

@@ -1,0 +1,88 @@
+{
+  "run_id": "20261217-160208-tsla-statistics-3cd5",
+  "source_analysis": {
+    "path": "data/runs/20261217-160208-tsla-statistics-3cd5/01-analysis/analysis.json",
+    "sha256": "90d8963cb0b83a72ee26d671dbf3992c6f973fa20a5ef78bc651e91dd388bfa6"
+  },
+  "target": {
+    "ticker": "tsla",
+    "tab": "statistics",
+    "url": "https://www.metatrader.com/en/symbols/nasdaq/tsla/statistics"
+  },
+  "items": [
+    {
+      "id": "TSLA-STATISTICS-001",
+      "title": "Открытие TSLA Statistics: URL без редиректа и title страницы",
+      "description": "Smoke (sc-01, el-30): прямой URL Statistics открывается без редиректа, title и вкладка видны.",
+      "preconditions": [
+        "Есть сетевой доступ к metatrader.com без сетевых ошибок и капчи",
+        "Готовность страницы определять по видимости heading 'TSLA' (web-first, без sleep)"
+      ],
+      "test_data": "https://www.metatrader.com/en/symbols/nasdaq/tsla/statistics",
+      "steps": [
+        "Открыть https://www.metatrader.com/en/symbols/nasdaq/tsla/statistics",
+        "Дождаться видимости heading 'TSLA' и проверить итоговый URL (final_url без редиректа)",
+        "Проверить title: 'Tesla Inc — Financial Statistics (NASDAQ:TSLA) | MetaTrader'",
+        "Проверить видимость ссылки вкладки 'STATISTICS' (el-30) в навигации тикера"
+      ],
+      "expected": "Без редиректа; title 'Tesla Inc — Financial Statistics (NASDAQ:TSLA) | MetaTrader'; STATISTICS видна",
+      "priority": "high",
+      "type": "positive",
+      "technique": "equivalence_partitioning",
+      "rationale": "Классы URL: прямой (без редиректа) и с редиректом/ошибкой; представитель — TSLA Statistics.",
+      "automation": {
+        "status": "automated",
+        "test": "tests/tsla/test_statistics.py::TestStatisticsPage::test_statistics_opens"
+      }
+    },
+    {
+      "id": "TSLA-STATISTICS-002",
+      "title": "Заголовок страницы TSLA Statistics: виден heading 'TSLA'",
+      "description": "Проверка заголовка (sc-02, el-102): на открытой странице Statistics отображается heading 'TSLA'.",
+      "preconditions": [
+        "Открыта страница https://www.metatrader.com/en/symbols/nasdaq/tsla/statistics",
+        "Сайт metatrader.com доступен, загрузка не заблокирована капчей"
+      ],
+      "steps": [
+        "Открыть https://www.metatrader.com/en/symbols/nasdaq/tsla/statistics",
+        "Найти заголовок по роли heading с именем 'TSLA' (get_by_role('heading', name='TSLA'))",
+        "Проверить, что заголовок 'TSLA' видим на странице"
+      ],
+      "expected": "На странице видим heading с текстом 'TSLA' (get_by_role('heading', name='TSLA')).",
+      "priority": "medium",
+      "type": "positive",
+      "technique": "positive_negative",
+      "rationale": "Валидный класс — видимый heading 'TSLA'; невалидные (скрыт, отсутствует, чужой тикер) вне sc-02.",
+      "automation": {
+        "status": "automated",
+        "test": "tests/tsla/test_statistics.py::TestStatisticsPage::test_symbol_heading_visible"
+      }
+    },
+    {
+      "id": "TSLA-STATISTICS-003",
+      "title": "Разделы статистики: видимы Financials и все 7 подписей section.financials",
+      "description": "Видимость (sc-03, el-103, el-173..178): heading 'Financials' и 7 подписей разделов статистики.",
+      "preconditions": [
+        "Открыта страница https://www.metatrader.com/en/symbols/nasdaq/tsla/statistics",
+        "Бэкенд metatrader.com сформировал данные блока section.financials (значения динамические)"
+      ],
+      "steps": [
+        "Открыть страницу TSLA Statistics и дождаться видимости heading 'TSLA'",
+        "Проверить видимость heading 'Financials' (el-103) в блоке статистики",
+        "В section.financials проверить подписи: 'Financials', 'Key stats' (el-173), 'Valuation ratios' (el-174)",
+        "Проверить подписи: 'Profitability ratios' (el-175), 'Liquidity ratios' (el-176)",
+        "Проверить подписи: 'Solvency ratios' (el-177), 'Per share metrics' (el-178)"
+      ],
+      "expected": "Heading 'Financials' и все 7 подписей разделов в section.financials (шаги 2–5) видимы.",
+      "priority": "high",
+      "type": "positive",
+      "technique": "equivalence_partitioning",
+      "rationale": "7 подписей .title — класс эквивалентных заголовков разделов; проверяем всех, числа динамичны.",
+      "automation": {
+        "status": "automated",
+        "test": "tests/tsla/test_statistics.py::TestStatisticsPage::test_statistics_sections_visible"
+      }
+    }
+  ],
+  "promoted_at": "2026-12-17T16:25:06"
+}
