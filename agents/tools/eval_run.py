@@ -5,7 +5,7 @@
 регрессия качества, которую юнит-тесты не видят.
 
 Использование:
-    python tools/eval_run.py evals/tsla-overview.json
+    python agents/tools/eval_run.py agents/evals/tsla-overview.json
 
 Спека eval'а (JSON): run_id — какой ран проверяем; expect — пороги:
 - phases_done: фазы, которые обязаны быть в статусе done;
@@ -23,7 +23,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from run_report import build_report
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
 def check_expectations(report, expect):
@@ -79,7 +79,7 @@ def force_utf8():
 
 def main():
     parser = argparse.ArgumentParser(description="Сверка рана с эталонными ожиданиями eval'а")
-    parser.add_argument("spec", help="путь к спеке eval'а (evals/<name>.json)")
+    parser.add_argument("spec", help="путь к спеке eval'а (agents/evals/<name>.json)")
     args = parser.parse_args()
     force_utf8()
 

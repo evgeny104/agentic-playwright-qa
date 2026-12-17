@@ -1,7 +1,7 @@
 """Агрегирует телеметрию рана агентского пайплайна в run-report.json.
 
 Использование:
-    python tools/run_report.py data/runs/<run-id>/
+    python agents/tools/run_report.py data/runs/<run-id>/
 
 Читает артефакты рана (run.json, фазы 01-04, gates.jsonl, pytest.log,
 round-*.json) и пишет run-report.json в корень рана. Скрипт
@@ -16,6 +16,12 @@ import os
 import re
 import sys
 from datetime import datetime
+from pathlib import Path
+
+if __package__:
+    from . import timing
+else:
+    import timing
 
 PHASES = {
     "01-analysis": ["analysis.json", "analysis.md", "dom_inventory.json"],
@@ -134,7 +140,12 @@ def parse_review(run_dir):
 
 def build_report(run_dir):
     run_meta = read_json(os.path.join(run_dir, "run.json")) or {}
+    state = read_json(os.path.join(run_dir, "state.json")) or {}
+    pytest_info = parse_pytest(run_dir)
+    if state:
+        pytest_info = {**(pytest_info or {}), **state["pytest"]} if state.get("pytest") else None
     phases = {name: collect_phase(run_dir, name, expected) for name, expected in PHASES.items()}
+    timings = timing.load(Path(run_dir))
 
     duration_s = None
     created_at = run_meta.get("created_at")
@@ -157,8 +168,10 @@ def build_report(run_dir):
         "duration_s": duration_s,
         "phases": phases,
         "gates": parse_gates(run_dir),
-        "pytest": parse_pytest(run_dir),
+        "pytest": pytest_info,
         "review": parse_review(run_dir),
+        **({"timings": timings} if timings else {}),
+        **({"stage": state["stage"], "problems": state["problems"], "diff": "git-diff.txt"} if state else {}),
     }
 
 
@@ -175,6 +188,9 @@ def print_summary(report):
           f"открытые находки {review['open_findings']}")
     if report["duration_s"] is not None:
         print(f"  длительность: {report['duration_s'] / 60:.1f} мин")
+    for event in report.get("timings", []):
+        if event["kind"] in {"stage", "agent", "gate", "tool"}:
+            print(f"  {event['kind']} {event['name']}: {event['duration_ms'] / 1000:.3f} с ({event['outcome']})")
 
 
 def force_utf8():

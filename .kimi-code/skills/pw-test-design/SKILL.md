@@ -7,7 +7,7 @@ whenToUse: При проектировании тест-кейсов по analys
 # Тест-дизайн
 
 Вход: analysis.json текущего запуска. Выход: checklist.json по
-`tools/schemas/checklist.schema.json`. Каждый пункт — самостоятельный тест-кейс.
+`agents/tools/schemas/checklist.schema.json`. Каждый пункт — самостоятельный тест-кейс.
 
 ## Техники (поле technique, ровно одна на пункт)
 

@@ -1,4 +1,4 @@
-"""Тесты хуков Kimi Code (tools/hooks/).
+"""Тесты хуков Kimi Code (.kimi-code/hooks/).
 
 Хуки — отдельные процессы по контракту Kimi Code, поэтому тестируем их как
 чёрный ящик: JSON на stdin, exit code и stderr/stdout наружу.
@@ -11,7 +11,7 @@ import sys
 import pytest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-HOOKS_DIR = os.path.join(ROOT, "tools", "hooks")
+HOOKS_DIR = os.path.join(ROOT, ".kimi-code", "hooks")
 
 
 def run_hook(script, payload, event="PreToolUse", cwd=ROOT):
@@ -49,10 +49,10 @@ class TestPreWriteGuard:
 class TestPostWriteLint:
     @pytest.fixture
     def bad_file(self):
-        path = os.path.join(ROOT, "tests", "harness", "_tmp_lint_target.py")
+        path = os.path.join(ROOT, "agents", "tests", "_tmp_lint_target.py")
         with open(path, "w", encoding="utf-8") as f:
             f.write("import time\n\ntime.sleep(1)  # TODO убрать\n")
-        yield "tests/harness/_tmp_lint_target.py"
+        yield "agents/tests/_tmp_lint_target.py"
         os.unlink(path)
 
     def test_reports_violations(self, bad_file):
@@ -63,7 +63,7 @@ class TestPostWriteLint:
         assert "TODO" in result.stdout
 
     def test_silent_on_clean_file(self):
-        result = run_hook("post_write_lint.py", "tools/check_line_length.py", event="PostToolUse")
+        result = run_hook("post_write_lint.py", "agents/tools/check_line_length.py", event="PostToolUse")
         assert result.returncode == 0
         assert result.stdout == ""
 

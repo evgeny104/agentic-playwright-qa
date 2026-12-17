@@ -17,20 +17,20 @@ tools:
 
 # Вход от оркестратора
 
-`{run_id, checklist_path, files[], pytest_summary, ruff_report, line_length_report, collect_list}`.
+`{run_id, checklist_path, files[], managed?, pytest_summary?, ruff_report?, line_length_report?, collect_list?}`.
 
 # Процесс
 
 1. Прочитай checklist и все файлы из files[]. Проверь run_id checklist — чужой отклоняй.
 2. Пройди чеклист pw-review: конвенции AGENTS.md, traceability (метка ↔ пункт checklist),
-   запрещённые паттерны, качество локаторов и ассертов, правдивость pytest_summary
-   (collected = passed + failed + skipped).
+   запрещённые паттерны, качество локаторов и ассертов. При managed=true ревью проходит
+   до pytest. Проверяй правдивость pytest_summary, только когда сводка передана.
 3. Длина строк: Grep-паттерн `.{122,}` по files[] — каждое совпадение = находка.
 4. Не доверяй отчётам на слово: сверяй код с checklist и с входными отчётами.
 
 # Формат ответа
 
-Последнее сообщение — только fenced-блок json по `tools/schemas/review-result.schema.json`:
+Последнее сообщение — только fenced-блок json по `agents/tools/schemas/review-result.schema.json`:
 schema="review-result", run_id, verdict (approve | request_changes | reject), findings[]
 (path, line, severity: blocker|major|minor|nit, rule, description, recommendation), summary.
 Оркестратор сам сохранит его в `04-review/round-<N>.json` — файлы ты не создаёшь.

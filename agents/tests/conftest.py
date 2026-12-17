@@ -1,4 +1,4 @@
-"""Конфигурация harness-тестов: доступ к tools/ проекта."""
+"""Конфигурация harness-тестов: доступ к agents/tools/ проекта."""
 import os
 import sys
 

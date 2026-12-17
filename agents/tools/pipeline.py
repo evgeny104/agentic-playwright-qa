@@ -5,12 +5,12 @@ run-id, структура каталогов, проверки gates, журн�
 итераций ревью и promote checklist выполняет этот детерминированный скрипт.
 
 Использование:
-    python tools/pipeline.py init --url U --task T --ticker tsla --tab overview \
+    python agents/tools/pipeline.py init --url U --task T --ticker tsla --tab overview \
         --workflow "Create Tests"
-    python tools/pipeline.py gate A|B|C|D --run <run-id>
-    python tools/pipeline.py status --run <run-id>
-    python tools/pipeline.py promote --run <run-id>
-    python tools/pipeline.py finish --run <run-id>
+    python agents/tools/pipeline.py gate A|B|C|D --run <run-id>
+    python agents/tools/pipeline.py status --run <run-id>
+    python agents/tools/pipeline.py promote --run <run-id>
+    python agents/tools/pipeline.py finish --run <run-id>
 
 Коды выхода: 0 — успех/gate пройден; 1 — gate провален; 2 — ошибка запуска.
 """
@@ -23,12 +23,16 @@ import secrets
 import subprocess
 import sys
 from datetime import datetime
+from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import timing
 import validate_artifact
+import workflow
 from run_report import build_report, print_summary
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = str(Path(__file__).resolve().parents[2])
+TOOLS_DIR = Path(__file__).resolve().parent
 RUN_ID_RE = re.compile(r"^\d{8}-\d{6}-[a-z0-9]+(-[a-z0-9]+)*-[0-9a-f]{4}$")
 PHASE_DIRS = ["01-analysis/scratch", "02-design/scratch", "03-automation/logs", "04-review"]
 MAX_REVIEW_ROUNDS = 3
@@ -43,7 +47,7 @@ def force_utf8():
 
 
 def run_dir_of(args):
-    if not RUN_ID_RE.match(args.run):
+    if not RUN_ID_RE.fullmatch(args.run):
         print(f"Некорректный run-id: {args.run}")
         sys.exit(2)
     return os.path.join(args.data_dir, "runs", args.run)
@@ -76,7 +80,7 @@ def log_gate(run_dir, gate, result, detail=""):
 
 def validate_file(schema_name, path, label):
     """Список ошибок схемы для файла (пустой — валиден)."""
-    schema = read_json(os.path.join(ROOT, "tools", "schemas", schema_name))
+    schema = read_json(TOOLS_DIR / "schemas" / schema_name)
     artifact = read_json(path)
     if artifact is None:
         return [f"{label}: не читается как JSON"]
@@ -89,8 +93,15 @@ def sha256_of(path):
 
 
 def run_tool(cmd, cwd=ROOT):
-    result = subprocess.run(cmd, check=False, capture_output=True, text=True,
-                            encoding="utf-8", errors="replace", cwd=cwd, timeout=120)
+    name = cmd[2] if cmd[1] == "-m" else Path(cmd[1]).stem
+    with timing.measure("tool", name) as measurement:
+        try:
+            result = subprocess.run(cmd, check=False, capture_output=True, text=True,
+                                    encoding="utf-8", errors="replace", cwd=cwd, timeout=120)
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            measurement["outcome"] = "timeout" if isinstance(exc, subprocess.TimeoutExpired) else "error"
+            return 2, str(exc)
+        measurement.update(exit_code=result.returncode, outcome="failed" if result.returncode else "ok")
     return result.returncode, (result.stdout + result.stderr).strip()
 
 
@@ -98,6 +109,17 @@ def run_tool(cmd, cwd=ROOT):
 
 
 def cmd_init(args):
+    if not all(re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", part) for part in (args.ticker, args.tab)):
+        print("Тикер и вкладка должны состоять из строчных букв ASCII, цифр и дефисов.")
+        return 2
+    canonical = Path(args.data_dir) / "checklists" / args.ticker / f"{args.tab}.json"
+    if args.workflow == "Create Tests" and canonical.exists():
+        print("Для этой вкладки уже есть канонический checklist. Выберите Extend Coverage.")
+        return 2
+    initial_changes = workflow.git_paths(ROOT) if args.workflow == "Create Tests" else None
+    if initial_changes is not None and not isinstance(initial_changes, list):
+        print(initial_changes)
+        return 2
     run_id = (datetime.now().strftime("%Y%m%d-%H%M%S")
               + f"-{args.ticker}-{args.tab}-{secrets.token_hex(2)}")
     run_dir = os.path.join(args.data_dir, "runs", run_id)
@@ -112,6 +134,8 @@ def cmd_init(args):
     with open(os.path.join(run_dir, "run.json"), "w", encoding="utf-8", newline="\n") as f:
         json.dump(meta, f, ensure_ascii=False, indent=2)
         f.write("\n")
+    if initial_changes is not None:
+        workflow.write_json(Path(run_dir) / "state.json", workflow.initial_state(initial_changes))
     print(f"run_id: {run_id}")
     print(f"каталог: {run_dir}")
     return 0
@@ -155,7 +179,7 @@ def gate_b(run_dir, run_id):
     return problems
 
 
-def gate_c(run_dir, run_id):
+def check_automation(run_dir, run_id, *, managed=False):
     problems = []
     result_path = os.path.join(run_dir, "03-automation", "automation-result.json")
     if not os.path.isfile(result_path):
@@ -167,37 +191,45 @@ def gate_c(run_dir, run_id):
     if data.get("run_id") != run_id:
         problems.append(f"automation-result.json: run_id {data.get('run_id')!r} != {run_id!r}")
 
-    log_path = os.path.join(run_dir, "03-automation", "logs", "pytest.log")
-    if not os.path.isfile(log_path):
-        problems.append("нет 03-automation/logs/pytest.log")
-    else:
-        with open(log_path, encoding="utf-8", errors="replace") as f:
-            log_text = f.read()
-        summary = (data.get("pytest") or {}).get("summary_line", "")
-        if summary and summary not in log_text:
-            problems.append(f"summary_line {summary!r} не найдена в pytest.log")
+    if problems:
+        return problems
+    if not managed:
+        log_path = os.path.join(run_dir, "03-automation", "logs", "pytest.log")
+        summary = (data.get("pytest") or {}).get("summary_line", "").strip()
+        if not summary:
+            problems.append("В automation-result.json отсутствует непустая сводка pytest.")
+        if not os.path.isfile(log_path):
+            problems.append("нет 03-automation/logs/pytest.log")
+        elif summary:
+            with open(log_path, encoding="utf-8", errors="replace") as f:
+                log_text = f.read()
+            if summary not in log_text:
+                problems.append(f"summary_line {summary!r} не найдена в pytest.log")
 
     changed = [p for p in data.get("files_created", []) + data.get("files_modified", [])
                if p.endswith(".py")]
     if changed:
-        ruff = os.path.join(ROOT, ".venv", "Scripts", "ruff.exe")
-        code, out = run_tool([ruff if os.path.isfile(ruff) else "ruff",
+        code, out = run_tool([sys.executable, "-m", "ruff",
                               "check", *changed, "--output-format=concise"])
         if code != 0:
             problems.append(f"ruff: {out.splitlines()[0] if out else 'ошибка'}")
         code, out = run_tool([sys.executable,
-                              os.path.join(ROOT, "tools", "check_line_length.py"), *changed])
+                              str(TOOLS_DIR / "check_line_length.py"), *changed])
         if code != 0:
             problems.append("check_line_length: есть строки длиннее 121")
 
     checklist = os.path.join(run_dir, "02-design", "checklist.json")
     if os.path.isfile(checklist):
         code, out = run_tool([sys.executable,
-                              os.path.join(ROOT, "tools", "check_traceability.py"),
+                              str(TOOLS_DIR / "check_traceability.py"),
                               "--checklist", checklist])
         if code != 0:
             problems.append(f"traceability: {out.splitlines()[-1] if out else 'ошибка'}")
     return problems
+
+
+def gate_c(run_dir, run_id):
+    return check_automation(run_dir, run_id)
 
 
 def gate_d(run_dir, run_id):
@@ -226,6 +258,9 @@ GATES = {"A": gate_a, "B": gate_b, "C": gate_c, "D": gate_d}
 
 def cmd_gate(args):
     run_dir = run_dir_of(args)
+    if workflow.state_path(run_dir).is_file():
+        print("Для этого запуска проверки выполняет команда advance.")
+        return 2
     gate = args.gate_name.upper()
     print(f"Gate {gate} для рана {args.run}:")
     problems = GATES[gate](run_dir, args.run)
@@ -242,6 +277,9 @@ def cmd_gate(args):
 
 def cmd_status(args):
     run_dir = run_dir_of(args)
+    state = read_json(workflow.state_path(run_dir))
+    if state:
+        workflow.show_state(state)
     events = []
     path = os.path.join(run_dir, "gates.jsonl")
     if os.path.isfile(path):
@@ -262,6 +300,13 @@ def cmd_status(args):
 
 def cmd_promote(args):
     run_dir = run_dir_of(args)
+    if workflow.state_path(run_dir).is_file():
+        print("Для этого запуска публикация выполняется после успешного pytest через advance.")
+        return 2
+    return promote_checklist(args, run_dir)
+
+
+def promote_checklist(args, run_dir, *, new_only=False):
     meta = read_json(os.path.join(run_dir, "run.json")) or {}
     target = meta.get("target") or {}
     checklist_path = os.path.join(run_dir, "02-design", "checklist.json")
@@ -272,17 +317,27 @@ def cmd_promote(args):
     checklist["promoted_at"] = now_iso()
     dest_dir = os.path.join(args.data_dir, "checklists",
                             target.get("ticker", "unknown"))
-    os.makedirs(dest_dir, exist_ok=True)
     dest = os.path.join(dest_dir, f"{target.get('tab', 'unknown')}.json")
-    with open(dest, "w", encoding="utf-8", newline="\n") as f:
-        json.dump(checklist, f, ensure_ascii=False, indent=2)
-        f.write("\n")
+    try:
+        os.makedirs(dest_dir, exist_ok=True)
+        with open(dest, "x" if new_only else "w", encoding="utf-8", newline="\n") as f:
+            json.dump(checklist, f, ensure_ascii=False, indent=2)
+            f.write("\n")
+    except OSError as exc:
+        print(f"Не удалось опубликовать checklist: {exc}")
+        return 2
     print(f"Checklist promote'нут: {dest}")
     return 0
 
 
 def cmd_finish(args):
     run_dir = run_dir_of(args)
+    state = read_json(workflow.state_path(run_dir))
+    if state:
+        if state["stage"] not in workflow.TERMINAL_STAGES:
+            print("Запуск ещё активен. Проверьте текущий этап через status.")
+            return 2
+        workflow.save_diff(Path(run_dir), ROOT, state)
     report = build_report(run_dir)
     out_path = os.path.join(run_dir, "run-report.json")
     with open(out_path, "w", encoding="utf-8", newline="\n") as f:
@@ -290,6 +345,107 @@ def cmd_finish(args):
         f.write("\n")
     print_summary(report)
     print(f"  записан: {out_path}")
+    return 0
+
+
+AGENTS = {"analysis": "page-analyst", "design": "test-designer",
+          "automation": "test-automator", "review": "test-reviewer"}
+
+
+def cmd_agent_start(args):
+    run_dir = Path(run_dir_of(args))
+    state = read_json(workflow.state_path(run_dir))
+    if not state or state["stage"] != args.stage:
+        print("Этап не совпадает с текущим. Проверьте status.")
+        return 2
+    if not state.get("agent_started_at"):
+        state["agent_started_at"] = timing.now()
+        workflow.write_json(workflow.state_path(run_dir), state)
+    return 0
+
+
+def record_agent(run_dir, state, stage, outcome):
+    started = state.pop("agent_started_at", None)
+    if started:
+        timing.record(run_dir, kind="agent", source="kimi", name=AGENTS[stage], stage=stage,
+                      attempt=state["attempt"], review_round=state["review_round"], started_at=started,
+                      duration_ms=timing.elapsed_ms(started, timing.now()), outcome=outcome)
+
+
+def agent_outcome(state, reported):
+    """Учесть лимит launcher, если CLI предложил продолжить просроченный вызов."""
+    started = state.get("agent_started_at")
+    limit = os.environ.get("KIMI_SUBAGENT_TIMEOUT_MS", "")
+    if (reported == "ok" and started and limit.isdecimal() and int(limit) > 0
+            and timing.elapsed_ms(started, timing.now()) > int(limit) + 10_000):
+        return "timeout"
+    return reported
+
+
+def archive_incomplete(run_dir, stage, attempt, review_round):
+    relative = {
+        "analysis": "01-analysis/analysis.json",
+        "design": "02-design/checklist.json",
+        "automation": workflow.AUTOMATION,
+        "review": f"04-review/round-{review_round}.json",
+    }[stage]
+    path = run_dir / relative
+    if path.is_file():
+        scratch = path.parent / "scratch"
+        scratch.mkdir(exist_ok=True)
+        destination = scratch / f"incomplete-round-{review_round}-attempt-{attempt}-{path.name}"
+        path.replace(destination)
+
+
+def cmd_advance(args):
+    run_dir = Path(run_dir_of(args))
+    state = read_json(workflow.state_path(run_dir))
+    if not state or state["stage"] != args.stage:
+        print("Этап не совпадает с текущим. Проверьте status.")
+        return 2
+    stage_started = state.get("stage_entered_at", timing.now())
+    attempt = state["attempt"]
+    review_round = state["review_round"]
+    outcome = agent_outcome(state, getattr(args, "agent_outcome", "ok"))
+    if outcome != "ok" and (args.stage not in AGENTS or not state.get("agent_started_at")):
+        print("Результат ошибки допустим после agent-start для текущего субагента.")
+        return 2
+    if args.stage == "approval":
+        if args.revise:
+            workflow.revise_design(run_dir, state)
+        else:
+            problems = gate_b(run_dir, args.run)
+            if problems or args.approve != state["approval_sha256"] or workflow.checklist_hash(run_dir) != args.approve:
+                print("Утверждение должно ссылаться на показанную версию checklist. " + "; ".join(problems))
+                return 2
+            workflow.approve_design(run_dir, state)
+    elif args.approve or args.revise:
+        print("Флаги подтверждения допустимы только на этапе approval.")
+        return 2
+    else:
+        if args.stage in AGENTS:
+            record_agent(run_dir, state, args.stage, outcome)
+        with timing.collect(run_dir, args.stage, attempt, review_round):
+            if outcome == "ok":
+                workflow.advance(run_dir, state, args.run, ROOT, GATES, check_automation, log_gate, validate_file)
+            else:
+                archive_incomplete(run_dir, args.stage, attempt, review_round)
+                workflow.retry_gate(state, [f"{AGENTS[args.stage]}: {outcome}. Артефакты этой попытки не проверены."])
+    if state["stage"] == "done" and promote_checklist(args, run_dir, new_only=True):
+        workflow.transition(state, "failed", ["Канонический checklist не опубликован."])
+    finished = timing.now()
+    timing.record(run_dir, kind="stage", source="runner", name=args.stage, stage=args.stage,
+                  attempt=attempt, review_round=review_round, started_at=stage_started,
+                  duration_ms=timing.elapsed_ms(stage_started, finished), next_stage=state["stage"],
+                  outcome=outcome if outcome != "ok" else ("failed" if state["problems"] else "ok"))
+    state["stage_entered_at"] = finished
+    workflow.write_json(workflow.state_path(run_dir), state)
+    workflow.show_state(state)
+    if state["stage"] == "done":
+        return cmd_finish(args)
+    if state["stage"] == "failed":
+        cmd_finish(args)
+        return 1
     return 0
 
 
@@ -314,6 +470,20 @@ def main():
     p_gate.add_argument("gate_name", choices=["A", "B", "C", "D", "a", "b", "c", "d"])
     p_gate.add_argument("--run", required=True)
     p_gate.set_defaults(func=cmd_gate)
+
+    p_advance = sub.add_parser("advance", help="проверить результат текущего этапа и перейти к следующему")
+    p_advance.add_argument("--run", required=True)
+    p_advance.add_argument("--stage", choices=workflow.ACTIVE_STAGES, required=True)
+    p_advance.add_argument("--agent-outcome", choices=("ok", "timeout", "error"), default="ok")
+    approval = p_advance.add_mutually_exclusive_group()
+    approval.add_argument("--approve", metavar="SHA256")
+    approval.add_argument("--revise", action="store_true")
+    p_advance.set_defaults(func=cmd_advance)
+
+    p_agent_start = sub.add_parser("agent-start", help="зафиксировать начало вызова субагента")
+    p_agent_start.add_argument("--run", required=True)
+    p_agent_start.add_argument("--stage", choices=AGENTS, required=True)
+    p_agent_start.set_defaults(func=cmd_agent_start)
 
     for name, func, help_text in [
             ("status", cmd_status, "состояние рана: gates, раунды ревью"),

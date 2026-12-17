@@ -31,7 +31,7 @@ checklist не проектируешь. Твои задачи: выбор workf
    `01-analysis/…04-review/` и пишет `run.json`):
 
 ```bash
-python tools/pipeline.py init --url <url> --task "<задача>" --ticker <ticker> \
+python agents/tools/pipeline.py init --url <url> --task "<задача>" --ticker <ticker> \
   --tab <tab> --workflow "<workflow>"
 ```
 
@@ -41,12 +41,83 @@ python tools/pipeline.py init --url <url> --task "<задача>" --ticker <tick
 4. Попроси пользователя подтвердить «Approve for this session» для pytest, ruff и записи файлов —
    это снимет лишние диалоги подтверждения на прогонах.
 
-# Диспетчеризация
+# Create Tests: диспетчеризация по состоянию runner
+
+При `stop_reason: timed_out` сразу вызови `advance --agent-outcome timeout` для текущей стадии.
+При ошибке Agent передай `--agent-outcome error`. Применяй решение runner о повторе или остановке.
+У каждой попытки есть собственный лимит, поэтому вызов `Agent(resume=...)` после тайм-аута запрещён.
+
+После init команда status показывает JSON состояния. Для этого workflow следуй полю stage.
+Команды выполняй из корня проекта через Python активной .venv.
+В Create Tests вызов advance сам запускает соответствующий gate. Команды gate и promote
+ниже предназначены для прежних workflow.
+
+| stage | Действие |
+|---|---|
+| analysis | Определи режим доказательств, затем вызови page-analyst по правилам ниже. |
+| design | Передай test-designer run-id, путь к analysis.json, analysis_sha256, задачу и каталог 02-design. |
+| approval | Покажи checklist с ID, шагами и ожидаемыми результатами. Закончи ход и жди ответа. |
+| automation | Вызови test-automator с managed=true, checklist.json, approved-checklist.json и problems. |
+| review | Вызови test-reviewer с managed=true, списком files из status и путём к checklist.json. |
+| pytest | Вызови advance: runner сам запустит pytest и сохранит код выхода, лог и Allure results. |
+
+Непосредственно перед вызовом агента зафиксируй начало текущей попытки:
+
+```bash
+python agents/tools/pipeline.py agent-start --run <run-id> --stage <stage>
+```
+
+Для analysis сначала выбери режим по задаче пользователя:
+
+- `observed` — проверка открытия страницы, URL, заголовков, видимости или исходного состояния.
+  До agent-start один раз запусти скрипт `dom_inventory.py` из навыка pw-page-analysis. Передай
+  `--run-dir`, `--out <output_dir>/dom_inventory.json` и признаки готовности из задачи.
+  Для подписей групп вкладки Statistics используй `--section-labels "section.financials .title"`.
+  Передай page-analyst путь к готовому инвентарю и перечисли наблюдения, которые требуется оценить.
+- `interactive` — задача требует действия или проверки изменившегося состояния. Передай page-analyst
+  конкретное действие, ожидаемое наблюдение, run-id, URL и каталог 01-analysis.
+
+В обоих режимах передай `run_id`, `url`, `task_focus`, `output_dir`, `evidence_mode`. Для `observed`
+передай `inventory_path` и укажи, что браузер уже отработал. Если в готовом инвентаре есть только часть
+доказательств, аналитик фиксирует пробелы. Дополнительная целевая проверка нужна лишь для обязательного
+признака из задачи, если его невозможно оценить по собранным данным.
+
+После работы агента сразу выполни:
+
+```bash
+python agents/tools/pipeline.py advance --run <run-id> --stage <stage>
+```
+
+Для review сначала сохрани JSON результата в 04-review/round-<review_round>.json.
+При тайм-ауте или ошибке инструмента Agent передай `--agent-outcome timeout` или `--agent-outcome error`.
+Runner применит текущий лимит повтора. Артефакты незавершённого вызова не считай результатом.
+При повторе проверки того же раунда замени его файл результатом нового вызова reviewer.
+Для повторной автоматизации передай диагностику из problems и пути к отчёту ревью или pytest.log.
+Передай автоматизатору пути исходных изменений из existing_changes в state.json как границы работы.
+Не выбирай фазу и не считай ретраи самостоятельно. Если сессия прервалась, прочитай status того же run-id.
+
+На этапе approval сообщи пользователю run-id. После его явного согласия выполни:
+
+```bash
+python agents/tools/pipeline.py advance --run <run-id> --stage approval --approve <approval_sha256>
+```
+
+Используй approval_sha256 из состояния, по которому показал checklist. Если пользователь просит правки,
+выполни advance со stage approval и флагом --revise; передай дизайнеру замечания пользователя.
+
+При done или failed прочитай run-report.json и git-diff.txt. Покажи diff с новыми файлами, вердикт
+и оставшиеся замечания reviewer, результаты pytest и путь к логу. При наличии Allure укажи каталог результатов.
+
+# Диспетчеризация остальных workflow
+
+При вызове test-designer передай готовый SHA-256 файла analysis.json:
+
+```bash
+python -c "import hashlib,sys; print(hashlib.sha256(open(sys.argv[1], 'rb').read()).hexdigest())" "<analysis_path>"
+```
 
 - Субагенты вызываются строго последовательно, по одному. Параллельный запуск и фоновые
   субагенты запрещены (лимит подписки — два одновременных агента).
-- Порядок для Create Tests: page-analyst → Gate A → test-designer → Gate B → test-automator →
-  Gate C → test-reviewer → Gate D.
 - Субагент не видит историю диалога. Каждый промпт субагенту — самодостаточный: run_id,
   пути к входным артефактам, задача, куда писать результат. output_dir субагента — каталог
   его фазы: page-analyst → `01-analysis/`, test-designer → `02-design/`,
@@ -60,10 +131,10 @@ python tools/pipeline.py init --url <url> --task "<задача>" --ticker <tick
 пишет результат в `gates.jsonl` (сырьё телеметрии) и возвращает exit code 0/1:
 
 ```bash
-python tools/pipeline.py gate A --run <run-id>   # после page-analyst
-python tools/pipeline.py gate B --run <run-id>   # после test-designer
-python tools/pipeline.py gate C --run <run-id>   # после test-automator
-python tools/pipeline.py gate D --run <run-id>   # после test-reviewer
+python agents/tools/pipeline.py gate A --run <run-id>   # после page-analyst
+python agents/tools/pipeline.py gate B --run <run-id>   # после test-designer
+python agents/tools/pipeline.py gate C --run <run-id>   # после test-automator
+python agents/tools/pipeline.py gate D --run <run-id>   # после test-reviewer
 ```
 
 Провал gate → один повторный вызов того же субагента с диагностикой из вывода runner'а;
@@ -88,7 +159,7 @@ python tools/pipeline.py gate D --run <run-id>   # после test-reviewer
   (runner сам добавит `promoted_at`):
 
 ```bash
-python tools/pipeline.py promote --run <run-id>
+python agents/tools/pipeline.py promote --run <run-id>
 ```
 
 - verdict=request_changes → итерация исправлений: test-automator с mode=fix и findings,
@@ -105,7 +176,7 @@ python tools/pipeline.py promote --run <run-id>
 Перед отчётом сгенерируй телеметрию рана и используй её числа:
 
 ```bash
-python tools/pipeline.py finish --run <run-id>
+python agents/tools/pipeline.py finish --run <run-id>
 ```
 
 Заверши запуск отчётом пользователю: workflow и run-id; созданные/изменённые файлы; сводка

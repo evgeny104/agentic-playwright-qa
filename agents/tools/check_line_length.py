@@ -10,8 +10,8 @@
 (NUL-байт в первых 8 КБ) и генерируемые файлы пропускаются явно.
 
 Использование:
-    python tools/check_line_length.py --changed
-    python tools/check_line_length.py path1 [path2 ...] [--max 121] [--json]
+    python agents/tools/check_line_length.py --changed
+    python agents/tools/check_line_length.py path1 [path2 ...] [--max 121] [--json]
 
 Коды выхода: 0 — нарушений нет; 1 — есть нарушения; 2 — ошибка запуска.
 """
@@ -55,7 +55,7 @@ def collect_changed():
     result = subprocess.run(
         ["git", "status", "--porcelain=v1", "-z", "-uall"],
         check=False, capture_output=True, text=True,
-        cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        cwd=os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
     )
     if result.returncode != 0:
         print(f"Ошибка git status: {result.stderr.strip()}")

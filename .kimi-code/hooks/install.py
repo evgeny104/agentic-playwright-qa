@@ -2,7 +2,7 @@
 
 Запуск после клонирования репозитория:
 
-    python tools/hooks/install.py
+    python .kimi-code/hooks/install.py
 
 Скрипт дописывает блок [[hooks]] с абсолютными путями текущей машины в
 $KIMI_CODE_HOME/config.toml (по умолчанию ~/.kimi-code/config.toml).
@@ -10,6 +10,7 @@ $KIMI_CODE_HOME/config.toml (по умолчанию ~/.kimi-code/config.toml).
 Перед изменением создаёт timestamped-бэкап конфига, после — проверяет
 результат через `kimi doctor config` (если kimi доступен в PATH).
 """
+import json
 import os
 import shutil
 import subprocess
@@ -19,7 +20,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import _common  # noqa: F401 — переводит stdout/stderr в UTF-8 для Windows-консоли
 
-MARKER = "tools/hooks/pre_write_guard.py"
+MARKERS = (".kimi-code/hooks/pre_write_guard.py", "tools/hooks/pre_write_guard.py")
 HOOK_NAMES = ("pre_write_guard.py", "post_write_lint.py")
 EVENTS = {"pre_write_guard.py": ("PreToolUse", 10), "post_write_lint.py": ("PostToolUse", 15)}
 MATCHER = "^(Edit|Write)$"
@@ -39,7 +40,7 @@ def to_forward(path):
 
 
 def render_hooks(root):
-    python = to_forward(os.path.join(root, ".venv", "Scripts", "python.exe"))
+    python = to_forward(sys.executable)
     lines = [
         "",
         "# Хуки проекта agentic-playwright-qa: скрипты сами завершаются молча (exit 0),",
@@ -47,12 +48,13 @@ def render_hooks(root):
     ]
     for name in HOOK_NAMES:
         event, timeout = EVENTS[name]
-        script = to_forward(os.path.join(root, "tools", "hooks", name))
+        script = to_forward(os.path.join(root, ".kimi-code", "hooks", name))
+        command = json.dumps(f'"{python}" "{script}"', ensure_ascii=False)
         lines += [
             "[[hooks]]",
             f'event = "{event}"',
             f'matcher = "{MATCHER}"',
-            f'command = "{python} {script}"',
+            f"command = {command}",
             f"timeout = {timeout}",
             "",
         ]
@@ -63,11 +65,6 @@ def main():
     root = project_root()
     config = config_path()
 
-    python = os.path.join(root, ".venv", "Scripts", "python.exe")
-    if not os.path.isfile(python):
-        print(f"Не найден {python}. Сначала создай .venv и установи зависимости.")
-        return 2
-
     if os.path.isfile(config):
         with open(config, encoding="utf-8") as f:
             content = f.read()
@@ -75,7 +72,7 @@ def main():
         content = ""
         os.makedirs(os.path.dirname(config), exist_ok=True)
 
-    if MARKER in content:
+    if any(marker in content for marker in MARKERS):
         print(f"Хуки уже установлены в {config} — ничего не делаю.")
         return 0
 

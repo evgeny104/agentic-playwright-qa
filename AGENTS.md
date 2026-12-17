@@ -16,24 +16,23 @@ pages/
 tests/
   <ticker>/conftest.py  # фикстуры вкладок по паттерну _open_page (регистрация _pages + pop в finally)
   <ticker>/test_*.py    # @allure.feature на классе, @allure.title на методе
-  harness/              # регрессионные тесты самого harness: хуки, run_report, validate_artifact
-    fixtures/           # золотые артефакты (валидные/невалидные) для gate-валидатора
-evals/                  # эталонные ожидания ранов (сверка через tools/eval_run.py)
+agents/
+  tools/                # runner, схемы JSON, traceability, телеметрия
+  tests/                # регрессии harness и эталонные артефакты
+  evals/                # эталонные ожидания сквозных запусков
 data/
   nvda/                 # тестовые данные
   checklists/           # канонические checklist (JSON), коммитятся
   runs/<run-id>/        # артефакты агентских запусков (в .gitignore), структура — по фазам:
     run.json            # метаданные рана
-    gates.jsonl         # журнал gate-проверок (пишет tools/pipeline.py)
-    run-report.json     # телеметрия рана, генерируется tools/run_report.py
+    state.json          # текущая стадия Create Tests, утверждение, попытки и результат pytest
+    gates.jsonl         # журнал gate-проверок (пишет agents/tools/pipeline.py)
+    run-report.json     # телеметрия рана, генерируется agents/tools/run_report.py
     01-analysis/        # page-analyst: analysis.json, analysis.md, dom_inventory.json, scratch/
     02-design/          # test-designer: checklist.json, scratch/ (служебные скрипты)
     03-automation/      # test-automator: automation-result.json, automation-notes.md, logs/
     04-review/          # test-reviewer: round-1.json, round-2.json, ...
-tools/                  # pipeline.py (runner: init/gate/status/promote/finish),
-                        # validate_artifact.py, check_traceability.py, check_line_length.py,
-                        # run_report.py, eval_run.py, schemas/
-tools/hooks/            # хуки Kimi Code: pre_write_guard.py, post_write_lint.py, _common.py
+.kimi-code/hooks/       # хуки Kimi Code: pre_write_guard.py, post_write_lint.py, _common.py
 .kimi-code/agents/      # qa-orchestrator, page-analyst, test-designer, test-automator, test-reviewer
 .kimi-code/skills/      # pw-page-analysis, pw-test-design, pw-pom-conventions, pw-review, pw-failure-triage
 conftest.py             # корневые фикстуры + screenshot-хук pytest_runtest_logreport
@@ -59,15 +58,15 @@ allure serve reports/allure_report              # просмотр отчёта
 
 ## Регрессионные проверки harness
 
-Любая правка промптов агентов, скиллов, хуков или инструментов `tools/` прогоняется
+Любая правка промптов агентов, скиллов, хуков или инструментов `agents/tools/` прогоняется
 через три уровня (от дешёвого к дорогому):
 
 ```bash
-pytest -o addopts="" tests/harness/ -v          # уровни 1-2: юнит-тесты + золотые фикстуры
-python tools/eval_run.py evals/tsla-overview.json  # уровень 3: сверка реального рана с эталоном
+pytest -o addopts="" agents/tests/ -v          # уровни 1-2: юнит-тесты + золотые фикстуры
+python agents/tools/eval_run.py agents/evals/tsla-overview.json  # уровень 3: сверка реального рана с эталоном
 ```
 
-Уровень 3 запускается вручную после реального рана пайплайна: спека в `evals/` ссылается
+Уровень 3 запускается вручную после реального рана пайплайна: спека в `agents/evals/` ссылается
 на run-id и фиксирует пороги (фазы done, pytest failed=0, вердикт, лимит провалов gates).
 
 ## Правила написания тестов
@@ -147,20 +146,20 @@ CSS-пути вида `div.container > span.btn-primary` и XPath запреще
 `requirements.txt`, эталонные файлы из правила 8 (кроме расширения общей функциональности).
 
 Изменение корневого `conftest.py`, `pytest.ini`, `screenshot_store.py` и `requirements.txt`
-дополнительно блокируется хуком `tools/hooks/pre_write_guard.py` — попроси пользователя
+дополнительно блокируется хуком `.kimi-code/hooks/pre_write_guard.py` — попроси пользователя
 внести правку самостоятельно или явно подтвердить снятие защиты.
 
 ## Хуки Kimi Code
 
 Хуки регистрируются в пользовательском `~/.kimi-code/config.toml` (проектного файла хуков
-в Kimi Code нет). После клонирования репозитория выполни `python tools/hooks/install.py` —
+в Kimi Code нет). После клонирования репозитория выполни `python .kimi-code/hooks/install.py` —
 скрипт допишет блок `[[hooks]]` с путями текущей машины (идемпотентно, с бэкапом конфига
-и валидацией через `kimi doctor`). Сами скрипты — `tools/hooks/`, активны только в этом
+и валидацией через `kimi doctor`). Сами скрипты — `.kimi-code/hooks/`, активны только в этом
 проекте (проверка маркера `screenshot_store.py`):
 
 - `pre_write_guard.py` (PreToolUse на Edit/Write) — блокирует запись в защищённые файлы.
 - `post_write_lint.py` (PostToolUse на Edit/Write) — проверяет записанные `*.py` в
-  `pages/`, `tests/`, `tools/`: ruff, запрещённые паттерны (sleep, async-API, TODO/FIXME,
+  `pages/`, `tests/`, `agents/`, `.kimi-code/`: ruff, запрещённые паттерны (sleep, async-API, TODO/FIXME,
   XPath, голый expect/assert в POM), длина строки 121; для `.kimi-code/**.md`,
   `data/checklists/**.json` и `AGENTS.md` — только длина строки. Замечания уходят
   в контекст, запись не блокируется.
@@ -178,15 +177,16 @@ CSS-пути вида `div.container > span.btn-primary` и XPath запреще
 | `test-automator` | создание POM и тестов, прогон pytest |
 | `test-reviewer` | независимое read-only ревью checklist и кода |
 
-Механика пайплайна (run-id, каталоги рана, quality gates, журнал `gates.jsonl`, лимит
-итераций ревью, promote checklist, телеметрия) — в коде runner'а `tools/pipeline.py`,
-а не в промпте: оркестратор вызывает его команды `init`/`gate`/`status`/`promote`/`finish`.
+Runner `agents/tools/pipeline.py` управляет ранами, quality gates, повторными попытками,
+публикацией checklist и телеметрией. В Create Tests команды `init`, `status` и `advance`
+задают последовательность, фиксируют утверждение checklist и запускают pytest после ревью.
+В остальных workflow оркестратор использует `init`, `gate`, `status`, `promote` и `finish`.
 
 Правила взаимодействия:
 
 - Субагенты вызываются строго последовательно, по одному; следующий — после Gate-проверки предыдущего.
 - Контекст между агентами — только файловые артефакты в `data/runs/<run-id>/`, не история диалога.
-- run-id: `YYYYMMDD-HHMMSS-<ticker>-<tab>-<rand4>` (генерирует `tools/pipeline.py init`);
+- run-id: `YYYYMMDD-HHMMSS-<ticker>-<tab>-<rand4>` (генерирует `agents/tools/pipeline.py init`);
   артефакты запуска — только в `data/runs/<run-id>/`, разложенные по фазам
   (`01-analysis/`, `02-design/`, `03-automation/`, `04-review/`); одноразовые
   probe-скрипты и их вывод — в `scratch/` своей фазы.

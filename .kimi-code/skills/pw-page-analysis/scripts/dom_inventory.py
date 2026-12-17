@@ -10,11 +10,16 @@ import argparse
 import json
 import os
 import sys
+from contextlib import contextmanager, nullcontext
+from pathlib import Path
 
 from playwright.sync_api import Error, TimeoutError, sync_playwright
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "agents" / "tools"))
+import timing
+
 NAV_TIMEOUT_MS = 30000
-NETWORKIDLE_TIMEOUT_MS = 10000
+ELEMENT_TIMEOUT_MS = 5000
 NAME_LIMIT = 80
 
 QUERIES = (
@@ -41,7 +46,16 @@ def parse_args():
     parser.add_argument("url", help="URL страницы")
     parser.add_argument("--out", help="файл для JSON (по умолчанию — stdout)")
     parser.add_argument("--max-per-kind", type=int, default=50)
-    return parser.parse_args()
+    parser.add_argument("--ready-heading", help="точное имя обязательного заголовка страницы")
+    parser.add_argument("--ready-text", action="append", default=[], help="обязательный видимый текст; повторяемый")
+    parser.add_argument("--section-labels", help="CSS для сбора видимых названий тематических разделов")
+    parser.add_argument("--navigation-timeout-ms", type=int, default=NAV_TIMEOUT_MS)
+    parser.add_argument("--element-timeout-ms", type=int, default=ELEMENT_TIMEOUT_MS)
+    parser.add_argument("--run-dir", type=Path, help="каталог запуска для timings.jsonl")
+    args = parser.parse_args()
+    if min(args.max_per_kind, args.navigation_timeout_ms, args.element_timeout_ms) <= 0:
+        parser.error("Лимит элементов и тайм-ауты должны быть положительными.")
+    return args
 
 
 def extract_name(item):
@@ -97,32 +111,72 @@ def collect_elements(page, max_per_kind):
     return elements, notes
 
 
+@contextmanager
+def analysis_page(url, navigation_timeout_ms=NAV_TIMEOUT_MS, element_timeout_ms=ELEMENT_TIMEOUT_MS):
+    """Одна страница для инвентаризации и необходимых взаимодействий."""
+    with sync_playwright() as playwright:
+        with timing.measure("browser", "chromium_launch"):
+            browser = playwright.chromium.launch(headless=True)
+        try:
+            page = browser.new_page()
+            page.set_default_timeout(element_timeout_ms)
+            with timing.measure("browser", "navigation", timeout_errors=(TimeoutError,)):
+                page.goto(url, timeout=navigation_timeout_ms, wait_until="domcontentloaded")
+            yield page
+        finally:
+            browser.close()
+
+
+def snapshot(page, url, max_per_kind, ready_heading=None, ready_text=(), section_labels=None):
+    notes = []
+    with timing.measure("browser", "element_readiness", timeout_errors=(TimeoutError,)):
+        page.locator("body").wait_for(state="visible")
+        if ready_heading:
+            page.get_by_role("heading", name=ready_heading, exact=True).filter(visible=True).first.wait_for()
+            notes.append(f"Виден заголовок: {ready_heading}")
+        for value in ready_text:
+            page.get_by_text(value, exact=True).filter(visible=True).first.wait_for()
+            notes.append(f"Виден текст: {value}")
+    with timing.measure("browser", "dom_inventory"):
+        elements, truncated = collect_elements(page, max_per_kind)
+        if section_labels:
+            labels = page.locator(section_labels).filter(visible=True).all_text_contents()
+            notes.extend(
+                f"Видимый раздел: {' '.join(label.split())}" for label in labels[:max_per_kind] if label.strip()
+            )
+    return {"url": url, "final_url": page.url, "title": page.title(), "elements": elements,
+            "notes": notes + truncated}
+
+
+def record_browser(run_dir):
+    if run_dir is None:
+        return nullcontext()
+    if run_dir.name == "01-analysis":
+        run_dir = run_dir.parent
+    state_path = run_dir / "state.json"
+    state = json.loads(state_path.read_text(encoding="utf-8")) if state_path.is_file() else {}
+    return timing.collect(run_dir, "analysis", state.get("attempt", 1), state.get("review_round", 1),
+                          source="playwright")
+
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
     args = parse_args()
-    result = {"url": args.url, "final_url": "", "title": "", "elements": [], "notes": []}
-    with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True)
-        try:
-            page = browser.new_page()
-            try:
-                page.goto(args.url, timeout=NAV_TIMEOUT_MS, wait_until="domcontentloaded")
-            except TimeoutError:
-                print("Таймаут навигации — инвентарь по частично загруженной странице",
-                      file=sys.stderr)
-            try:
-                page.wait_for_load_state("networkidle", timeout=NETWORKIDLE_TIMEOUT_MS)
-            except TimeoutError:
-                print("networkidle не наступил — продолжаем с текущим DOM", file=sys.stderr)
-            result["final_url"] = page.url
-            result["title"] = page.title()
-            result["elements"], result["notes"] = collect_elements(page, args.max_per_kind)
-        except Error as exc:
-            print(f"Ошибка playwright: {exc}", file=sys.stderr)
-            return 2
-        finally:
-            browser.close()
+    try:
+        with (
+            record_browser(args.run_dir),
+            timing.measure("tool", "dom_inventory", timeout_errors=(TimeoutError,)),
+            analysis_page(args.url, args.navigation_timeout_ms, args.element_timeout_ms) as page,
+        ):
+            result = snapshot(page, args.url, args.max_per_kind, args.ready_heading, args.ready_text,
+                              args.section_labels)
+    except TimeoutError as exc:
+        print(f"Таймаут готовности страницы: {exc}", file=sys.stderr)
+        return 2
+    except (Error, OSError, ValueError, KeyError) as exc:
+        print(f"Не удалось собрать DOM-инвентарь: {exc}", file=sys.stderr)
+        return 2
     payload = json.dumps(result, ensure_ascii=False, indent=2)
     if args.out:
         out_dir = os.path.dirname(os.path.abspath(args.out))

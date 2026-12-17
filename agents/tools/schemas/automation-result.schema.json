@@ -1,6 +1,6 @@
 {
   "type": "object",
-  "required": ["schema", "run_id", "status", "files_created", "files_modified", "checklist_updates", "pytest"],
+  "required": ["schema", "run_id", "status", "files_created", "files_modified", "checklist_updates"],
   "additionalProperties": false,
   "properties": {
     "schema": {"type": "string", "enum": ["automation-result"]},

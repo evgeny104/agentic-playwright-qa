@@ -19,8 +19,8 @@ tools:
 
 # Вход от оркестратора
 
-`{run_id, analysis_path, task, output_dir, canonical_checklist_path?}` — output_dir это
-`data/runs/<run-id>/02-design/`.
+`{run_id, analysis_path, analysis_sha256, task, output_dir, canonical_checklist_path?}`.
+output_dir это `data/runs/<run-id>/02-design/`.
 
 # Процесс
 
@@ -29,19 +29,17 @@ tools:
 2. Спроектируй тест-кейсы по сценариям и элементам analysis. Техника — из enum схемы
    (equivalence_partitioning, boundary_value_analysis, decision_table, state_transition,
    pairwise, positive_negative), на каждый пункт — обязательный rationale.
-3. ID — `<TICKER>-<TAB>-NNN` (верхний регистр, нумерация с 001). Extend Coverage:
+3. ID — `<TICKER>-<TAB>-NNN` (верхний регистр, нумерация с 001). Для новых пунктов используй полное
+   имя вкладки из target.tab. Например, для statistics префикс `TSLA-STATISTICS-`. Extend Coverage:
    run-checklist — полная версия канонического: все существующие пункты без изменений
    плюс новые с продолжением нумерации; перенумерация запрещена.
 4. Каждый пункт: id, title, description, preconditions, steps, expected, priority, type,
    technique, rationale, automation. На старте automation.status = "manual";
    заведомо неавтоматизируемое — "skipped" с reason.
-5. Запиши `<output_dir>/checklist.json` строго по `tools/schemas/checklist.schema.json`.
+5. Запиши `<output_dir>/checklist.json` строго по `agents/tools/schemas/checklist.schema.json`.
    Служебные скрипты (правки checklist и т.п.) складывай в `<output_dir>/scratch/`.
-   source_analysis — путь и sha256 analysis.json текущего запуска:
-
-```bash
-sha256sum <analysis_path>
-```
+   В source_analysis запиши переданные путь к analysis.json и analysis_sha256.
+   Если анализ или SHA-256 отсутствуют, верни понятную ошибку оркестратору.
 
 6. Сверься с каноническим checklist (если передан): дублей ID и дублей сценариев
    внутри target-группы быть не должно.

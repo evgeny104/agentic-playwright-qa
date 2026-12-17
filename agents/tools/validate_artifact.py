@@ -5,7 +5,7 @@ pattern, minItems, additionalProperties. Встреченное неподдер
 слово — ошибка валидатора (fail loud), а не молчаливый пропуск.
 
 Использование:
-    python tools/validate_artifact.py <artifact.json> --schema <schema.json>
+    python agents/tools/validate_artifact.py <artifact.json> --schema <schema.json>
 
 Коды выхода: 0 — артефакт валиден; 1 — есть ошибки валидации; 2 — ошибка
 чтения файлов или схемы.
