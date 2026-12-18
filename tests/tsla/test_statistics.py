@@ -13,17 +13,20 @@ from pages.tsla.statistics_page import TslaStatisticsPage
 @allure.feature("Вкладка Statistics TSLA")
 class TestStatisticsPage:
 
-    @allure.title("Открытие TSLA Statistics: URL без редиректа и title страницы")
+    @allure.title("Открытие TSLA Statistics: URL, title и навигация")
     @allure.label("checklist_id", "TSLA-STATISTICS-001")
+    @allure.description("Сверяем прямой URL и title Statistics TSLA. Заголовок тикера и вкладка Statistics видны.")
     def test_statistics_opens(self, tsla_statistics: TslaStatisticsPage):
         tsla_statistics.should_be_opened()
 
-    @allure.title("Заголовок страницы TSLA Statistics: виден heading 'TSLA'")
+    @allure.title("На странице Statistics виден заголовок «TSLA»")
     @allure.label("checklist_id", "TSLA-STATISTICS-002")
+    @allure.description("На вкладке Statistics виден заголовок с точным текстом «TSLA».")
     def test_symbol_heading_visible(self, tsla_statistics: TslaStatisticsPage):
         tsla_statistics.assert_symbol_heading_visible()
 
-    @allure.title("Разделы статистики: видимы Financials и все 7 подписей section.financials")
+    @allure.title("Видны Financials и семь подписей разделов статистики")
     @allure.label("checklist_id", "TSLA-STATISTICS-003")
+    @allure.description("Проверяем видимость заголовка TSLA, Financials и семи подписей разделов финансовой статистики.")
     def test_statistics_sections_visible(self, tsla_statistics: TslaStatisticsPage):
         tsla_statistics.assert_statistics_sections_visible()

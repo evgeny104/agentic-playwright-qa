@@ -51,7 +51,7 @@ class TslaStatisticsPage(TslaBasePage):
     def should_be_opened(self) -> None:
         with allure.step("Страница загружена: заголовок h1 с тикером TSLA виден"):
             self._expect_visible(self.symbol_heading, description="заголовок h1 с тикером TSLA")
-        with allure.step("Итоговый URL совпадает с прямым URL Statistics без редиректа"):
+        with allure.step("Итоговый URL совпадает с прямым URL Statistics"):
             self._expect_url(self._URL_PATTERN, description=self.URL)
         with allure.step("Title страницы соответствует Financial Statistics TSLA"):
             self._expect_page_title(self.PAGE_TITLE, description=self.PAGE_TITLE)

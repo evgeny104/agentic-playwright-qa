@@ -16,7 +16,7 @@ def _open_page(page: Page, request, page_object_cls, step_title: str):
     """
     _pages[request.node.nodeid] = page
     try:
-        with allure.step(step_title):
+        with allure.step(f"{step_title}: {page_object_cls.URL}"):
             page.goto(page_object_cls.URL)
         yield page_object_cls(page)
     finally:

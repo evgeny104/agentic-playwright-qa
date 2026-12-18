@@ -1,0 +1,373 @@
+{
+  "run_id": "20261218-162003-nvda-statistics-c8ca",
+  "source_analysis": {
+    "path": "data/runs/20261218-162003-nvda-statistics-c8ca/01-analysis/analysis.json",
+    "sha256": "d83f3e4164a49d52549995e627f1ab4bbcba59daa9134bd8bbc459b8ac0f71d1"
+  },
+  "target": {
+    "ticker": "nvda",
+    "tab": "statistics",
+    "url": "https://www.metatrader.com/en/symbols/nasdaq/nvda/statistics"
+  },
+  "items": [
+    {
+      "id": "NVDA-STATISTICS-001",
+      "title": "Открытие NVDA Statistics: URL без редиректа и видимость таблицы",
+      "description": "[keep] Сценарий sc-01 / текущий test_statistics_page_opens: страница открывается по URL, POM проверяет URL и таблицу.",
+      "preconditions": [
+        "Сайт metatrader.com доступен без авторизации",
+        "Сетевое соединение стабильно, нет капчи"
+      ],
+      "test_data": "https://www.metatrader.com/en/symbols/nasdaq/nvda/statistics",
+      "steps": [
+        "Открыть https://www.metatrader.com/en/symbols/nasdaq/nvda/statistics",
+        "Дождаться видимости главного заголовка NVDA (web-first ожидание)",
+        "Вызвать NvdaStatisticsPage.should_be_opened()",
+        "Проверить, что итоговый URL содержит /nasdaq/nvda/statistics",
+        "Проверить, что таблица financials (div.table с Price to earnings ratio) видна"
+      ],
+      "expected": "Страница загружена без редиректа; URL содержит /nasdaq/nvda/statistics; таблица статистики видна.",
+      "priority": "high",
+      "type": "positive",
+      "technique": "equivalence_partitioning",
+      "rationale": "Классы URL: прямой корректный URL (валидный) и URL с редиректом/ошибкой (невалидный). Проверяем представителя валидного класса.",
+      "automation": {
+        "status": "automated",
+        "test": "tests/nvda/test_statistics.py::TestStatisticsPage::test_statistics_page_opens"
+      }
+    },
+    {
+      "id": "NVDA-STATISTICS-002",
+      "title": "Title страницы NVDA Statistics содержит NVIDIA Corporation",
+      "description": "[new] Сценарий sc-01: проверка title страницы, отсутствующая в текущих тестах.",
+      "preconditions": [
+        "Открыта страница https://www.metatrader.com/en/symbols/nasdaq/nvda/statistics",
+        "Сайт metatrader.com доступен, загрузка не заблокирована капчей"
+      ],
+      "test_data": "https://www.metatrader.com/en/symbols/nasdaq/nvda/statistics",
+      "steps": [
+        "Открыть https://www.metatrader.com/en/symbols/nasdaq/nvda/statistics",
+        "Дождаться загрузки страницы по видимости heading 'NVDA'",
+        "Получить title страницы",
+        "Проверить, что title равен 'NVIDIA Corporation — Financial Statistics (NASDAQ:NVDA) | MetaTrader'"
+      ],
+      "expected": "Title страницы равен 'NVIDIA Corporation — Financial Statistics (NASDAQ:NVDA) | MetaTrader'.",
+      "priority": "high",
+      "type": "positive",
+      "technique": "positive_negative",
+      "rationale": "Валидный класс — корректный title; невалидные (пустой, чужой тикер, отсутствующий) вне целевого сценария.",
+      "automation": {
+        "status": "automated",
+        "test": "tests/nvda/test_statistics.py::TestStatisticsPage::test_statistics_title"
+      }
+    },
+    {
+      "id": "NVDA-STATISTICS-003",
+      "title": "Главный заголовок NVDA и подзаголовок Financials видны",
+      "description": "[new] Сценарий sc-02: видимость h1 'NVDA' и h2 'Financials' на странице Statistics.",
+      "preconditions": [
+        "Открыта страница https://www.metatrader.com/en/symbols/nasdaq/nvda/statistics",
+        "Сайт metatrader.com доступен, загрузка не заблокирована капчей"
+      ],
+      "test_data": "https://www.metatrader.com/en/symbols/nasdaq/nvda/statistics",
+      "steps": [
+        "Открыть https://www.metatrader.com/en/symbols/nasdaq/nvda/statistics",
+        "Найти заголовок по роли heading с именем 'NVDA'",
+        "Проверить, что заголовок 'NVDA' видим на странице",
+        "Найти заголовок по роли heading с именем 'Financials'",
+        "Проверить, что заголовок 'Financials' видим на странице"
+      ],
+      "expected": "На странице видны heading 'NVDA' и heading 'Financials'.",
+      "priority": "high",
+      "type": "positive",
+      "technique": "equivalence_partitioning",
+      "rationale": "Заголовки страницы образуют класс видимых элементов-ориентиров; проверяем двух представителей: символ и раздел.",
+      "automation": {
+        "status": "automated",
+        "test": "tests/nvda/test_statistics.py::TestStatisticsPage::test_symbol_and_financials_heading_visible"
+      }
+    },
+    {
+      "id": "NVDA-STATISTICS-004",
+      "title": "Вкладки навигации символа: все пять вкладок видны, STATISTICS активна",
+      "description": "[new] Сценарий sc-03: проверка ссылок OVERVIEW, STATEMENT, STATISTICS, DIVIDENDS, DOCUMENTS; STATISTICS — текущая.",
+      "preconditions": [
+        "Открыта страница https://www.metatrader.com/en/symbols/nasdaq/nvda/statistics",
+        "Блок навигации символа сформирован"
+      ],
+      "test_data": "OVERVIEW, STATEMENT, STATISTICS, DIVIDENDS, DOCUMENTS",
+      "steps": [
+        "Открыть https://www.metatrader.com/en/symbols/nasdaq/nvda/statistics",
+        "Проверить видимость ссылки 'OVERVIEW'",
+        "Проверить видимость ссылки 'STATEMENT'",
+        "Проверить видимость ссылки 'STATISTICS'",
+        "Проверить видимость ссылки 'DIVIDENDS'",
+        "Проверить видимость ссылки 'DOCUMENTS'",
+        "Проверить, что ссылка 'STATISTICS' имеет aria-current=true"
+      ],
+      "expected": "Все пять вкладок видны; вкладка 'STATISTICS' отмечена как текущая (aria-current=true).",
+      "priority": "medium",
+      "type": "positive",
+      "technique": "equivalence_partitioning",
+      "rationale": "Вкладки навигации — класс эквивалентных элементов; проверяем всех представителей и активное состояние.",
+      "automation": {
+        "status": "automated",
+        "test": "tests/nvda/test_statistics.py::TestStatisticsPage::test_symbol_navigation_tabs_visible"
+      }
+    },
+    {
+      "id": "NVDA-STATISTICS-005",
+      "title": "Разделы статистики: Financials и шесть групп метрик видны",
+      "description": "[new] Сценарий sc-04: видимость 'Financials' и 6 подписей групп метрик в блоке section.financials.",
+      "preconditions": [
+        "Открыта страница https://www.metatrader.com/en/symbols/nasdaq/nvda/statistics",
+        "Бэкенд metatrader.com сформировал данные блока section.financials"
+      ],
+      "test_data": "Financials, Key stats, Valuation ratios, Profitability ratios, Liquidity ratios, Solvency ratios, Per share metrics",
+      "steps": [
+        "Открыть https://www.metatrader.com/en/symbols/nasdaq/nvda/statistics",
+        "Дождаться видимости heading 'NVDA'",
+        "Проверить видимость heading 'Financials'",
+        "Проверить видимость подписи 'Key stats'",
+        "Проверить видимость подписи 'Valuation ratios'",
+        "Проверить видимость подписи 'Profitability ratios'",
+        "Проверить видимость подписи 'Liquidity ratios'",
+        "Проверить видимость подписи 'Solvency ratios'",
+        "Проверить видимость подписи 'Per share metrics'"
+      ],
+      "expected": "Heading 'Financials' и все 6 подписей групп метрик видны в блоке section.financials.",
+      "priority": "high",
+      "type": "positive",
+      "technique": "equivalence_partitioning",
+      "rationale": "Подписи разделов образуют класс эквивалентных заголовков; числовые значения динамичны, поэтому проверяем только видимость.",
+      "automation": {
+        "status": "automated",
+        "test": "tests/nvda/test_statistics.py::TestStatisticsPage::test_statistics_sections_visible"
+      }
+    },
+    {
+      "id": "NVDA-STATISTICS-006",
+      "title": "Переключатель периодичности: по умолчанию активен ANNUAL, QUARTERLY доступен",
+      "description": "[new] Элементы el-08, el-09: начальное состояние переключателя ANNUAL/QUARTERLY после открытия страницы.",
+      "preconditions": [
+        "Открыта страница https://www.metatrader.com/en/symbols/nasdaq/nvda/statistics",
+        "Переключатель периодичности загружен"
+      ],
+      "test_data": "ANNUAL (active by default), QUARTERLY",
+      "steps": [
+        "Открыть https://www.metatrader.com/en/symbols/nasdaq/nvda/statistics",
+        "Найти кнопку 'ANNUAL' по роли button",
+        "Проверить, что кнопка 'ANNUAL' видна, доступна и имеет aria-pressed=true",
+        "Найти кнопку 'QUARTERLY' по роли button",
+        "Проверить, что кнопка 'QUARTERLY' видна, доступна и не имеет aria-pressed=true"
+      ],
+      "expected": "Кнопка 'ANNUAL' активна (aria-pressed=true), кнопка 'QUARTERLY' видна и доступна, но не нажата.",
+      "priority": "high",
+      "type": "positive",
+      "technique": "positive_negative",
+      "rationale": "Валидное начальное состояние — ANNUAL активен по умолчанию; невалидное — QUARTERLY активен или обе кнопки неактивны.",
+      "automation": {
+        "status": "automated",
+        "test": "tests/nvda/test_statistics.py::TestStatisticsPage::test_period_switch_default_annual"
+      }
+    },
+    {
+      "id": "NVDA-STATISTICS-007",
+      "title": "Переключение периодичности с ANNUAL на QUARTERLY изменяет активную кнопку",
+      "description": "[new] Переход состояния: нажатие QUARTERLY делает её активной, ANNUAL неактивной; таблица остаётся видимой.",
+      "preconditions": [
+        "Открыта страница https://www.metatrader.com/en/symbols/nasdaq/nvda/statistics",
+        "По умолчанию активен период ANNUAL"
+      ],
+      "test_data": "ANNUAL -> QUARTERLY",
+      "steps": [
+        "Открыть https://www.metatrader.com/en/symbols/nasdaq/nvda/statistics",
+        "Убедиться, что кнопка 'ANNUAL' активна (aria-pressed=true)",
+        "Нажать кнопку 'QUARTERLY'",
+        "Дождаться, пока 'QUARTERLY' получит aria-pressed=true",
+        "Проверить, что 'ANNUAL' больше не имеет aria-pressed=true",
+        "Проверить, что таблица financials остаётся видимой"
+      ],
+      "expected": "Кнопка 'QUARTERLY' активна, кнопка 'ANNUAL' неактивна; финансовые данные в таблице отображаются.",
+      "priority": "medium",
+      "type": "positive",
+      "technique": "state_transition",
+      "rationale": "Переключатель имеет два состояния (ANNUAL, QUARTERLY); проверяем переход из начального состояния в целевое.",
+      "automation": {
+        "status": "automated",
+        "test": "tests/nvda/test_statistics.py::TestStatisticsPage::test_period_switch_to_quarterly"
+      }
+    },
+    {
+      "id": "NVDA-STATISTICS-008",
+      "title": "Заголовок таблицы содержит граничные колонки Value и Current",
+      "description": "[keep] Сценарий sc-05 / текущий test_table_header_has_boundary_columns: проверка заголовочной строки таблицы.",
+      "preconditions": [
+        "Открыта страница https://www.metatrader.com/en/symbols/nasdaq/nvda/statistics",
+        "Таблица financials загружена"
+      ],
+      "test_data": "Value, 2020, 2021, 2022, 2023, 2024, 2025, Current",
+      "steps": [
+        "Открыть https://www.metatrader.com/en/symbols/nasdaq/nvda/statistics",
+        "Вызвать NvdaStatisticsPage.assert_header_has_years()",
+        "Проверить, что заголовок таблицы содержит 'Value'",
+        "Проверить, что заголовок таблицы содержит 'Current'"
+      ],
+      "expected": "В заголовочной строке таблицы присутствуют подписи 'Value' и 'Current'.",
+      "priority": "high",
+      "type": "positive",
+      "technique": "boundary_value_analysis",
+      "rationale": "'Value' — крайняя левая колонка (нижняя граница описания), 'Current' — крайняя правая/актуальная (верхняя граница).",
+      "automation": {
+        "status": "automated",
+        "test": "tests/nvda/test_statistics.py::TestStatisticsPage::test_table_header_has_boundary_columns"
+      }
+    },
+    {
+      "id": "NVDA-STATISTICS-009",
+      "title": "Оценочные мультипликаторы присутствуют в таблице (Valuation ratios)",
+      "description": "[keep] Сценарий sc-06 / текущий test_valuation_metric_present: параметризованная видимость Price-to-* метрик.",
+      "preconditions": [
+        "Открыта страница https://www.metatrader.com/en/symbols/nasdaq/nvda/statistics",
+        "Таблица financials загружена"
+      ],
+      "test_data": "Price to earnings ratio, Price to sales ratio, Price to book ratio",
+      "steps": [
+        "Открыть https://www.metatrader.com/en/symbols/nasdaq/nvda/statistics",
+        "Для каждой метрики из параметризации вызвать NvdaStatisticsPage.assert_metrics_present(metric)",
+        "Проверить, что строка метрики видна в таблице"
+      ],
+      "expected": "Каждая оценочная метрика из параметризации видна в таблице. Price to sales ratio имеет Current='—' и не подлежит числовой проверке.",
+      "priority": "high",
+      "type": "positive",
+      "technique": "equivalence_partitioning",
+      "rationale": "Оценочные мультипликаторы образуют класс эквивалентных строк таблицы; проверяем всех представителей класса.",
+      "automation": {
+        "status": "automated",
+        "test": "tests/nvda/test_statistics.py::TestStatisticsPage::test_valuation_metric_present"
+      }
+    },
+    {
+      "id": "NVDA-STATISTICS-010",
+      "title": "Показатели рентабельности присутствуют в таблице (Profitability ratios)",
+      "description": "[keep] Сценарий sc-06 / текущий test_profitability_metric_present: параметризованная видимость *margin %.",
+      "preconditions": [
+        "Открыта страница https://www.metatrader.com/en/symbols/nasdaq/nvda/statistics",
+        "Таблица financials загружена"
+      ],
+      "test_data": "Gross margin %, Operating margin %, Net margin %",
+      "steps": [
+        "Открыть https://www.metatrader.com/en/symbols/nasdaq/nvda/statistics",
+        "Для каждой метрики из параметризации вызвать NvdaStatisticsPage.assert_metrics_present(metric)",
+        "Проверить, что строка метрики видна в таблице"
+      ],
+      "expected": "Каждая метрика рентабельности из параметризации видна в таблице.",
+      "priority": "high",
+      "type": "positive",
+      "technique": "equivalence_partitioning",
+      "rationale": "Показатели рентабельности образуют класс эквивалентных строк таблицы; проверяем всех представителей класса.",
+      "automation": {
+        "status": "automated",
+        "test": "tests/nvda/test_statistics.py::TestStatisticsPage::test_profitability_metric_present"
+      }
+    },
+    {
+      "id": "NVDA-STATISTICS-011",
+      "title": "Коэффициенты ликвидности присутствуют в таблице (Liquidity ratios)",
+      "description": "[keep] Сценарий sc-06 / текущий test_liquidity_metric_present: параметризованная видимость *ratio.",
+      "preconditions": [
+        "Открыта страница https://www.metatrader.com/en/symbols/nasdaq/nvda/statistics",
+        "Таблица financials загружена"
+      ],
+      "test_data": "Quick ratio, Current ratio",
+      "steps": [
+        "Открыть https://www.metatrader.com/en/symbols/nasdaq/nvda/statistics",
+        "Для каждой метрики из параметризации вызвать NvdaStatisticsPage.assert_metrics_present(metric)",
+        "Проверить, что строка метрики видна в таблице"
+      ],
+      "expected": "Каждый коэффициент ликвидности из параметризации виден в таблице.",
+      "priority": "high",
+      "type": "positive",
+      "technique": "equivalence_partitioning",
+      "rationale": "Коэффициенты ликвидности образуют класс эквивалентных строк таблицы; проверяем всех представителей класса.",
+      "automation": {
+        "status": "automated",
+        "test": "tests/nvda/test_statistics.py::TestStatisticsPage::test_liquidity_metric_present"
+      }
+    },
+    {
+      "id": "NVDA-STATISTICS-012",
+      "title": "Current P/E — валидное положительное число (проверка в Page Object)",
+      "description": "[rewrite] Сценарий sc-07 / текущий test_pe_ratio_current_value_is_numeric: числовая проверка Current переносится из теста в метод POM.",
+      "preconditions": [
+        "Открыта страница https://www.metatrader.com/en/symbols/nasdaq/nvda/statistics",
+        "Строка 'Price to earnings ratio' загружена и имеет числовое Current"
+      ],
+      "test_data": "Price to earnings ratio",
+      "steps": [
+        "Открыть https://www.metatrader.com/en/symbols/nasdaq/nvda/statistics",
+        "Вызвать метод POM assert_metric_current_positive_number('Price to earnings ratio')",
+        "Убедиться, что тест проходит без голого assert и без прямого доступа к локатору из теста"
+      ],
+      "expected": "Page Object проверяет, что значение Current P/E — число больше нуля; тест проходит.",
+      "priority": "medium",
+      "type": "positive",
+      "technique": "boundary_value_analysis",
+      "rationale": "Current — актуальная/правая граница значений метрики; граничная проверка — число строго больше нуля.",
+      "automation": {
+        "status": "automated",
+        "test": "tests/nvda/test_statistics.py::TestStatisticsPage::test_pe_ratio_current_value_is_numeric"
+      }
+    },
+    {
+      "id": "NVDA-STATISTICS-013",
+      "title": "Gross margin % Current строго между 0 и 100 (проверка в Page Object)",
+      "description": "[rewrite] Сценарий sc-08 / текущий test_gross_margin_below_100: диапазонная проверка Current переносится в метод POM.",
+      "preconditions": [
+        "Открыта страница https://www.metatrader.com/en/symbols/nasdaq/nvda/statistics",
+        "Строка 'Gross margin %' загружена и имеет числовое Current"
+      ],
+      "test_data": "Gross margin %",
+      "steps": [
+        "Открыть https://www.metatrader.com/en/symbols/nasdaq/nvda/statistics",
+        "Вызвать метод POM assert_metric_current_in_range('Gross margin %', 0, 100)",
+        "Убедиться, что тест проходит без голого assert и без прямого доступа к локатору из теста"
+      ],
+      "expected": "Page Object проверяет, что Gross margin % Current находится в диапазоне (0, 100); тест проходит.",
+      "priority": "medium",
+      "type": "positive",
+      "technique": "boundary_value_analysis",
+      "rationale": "Для маржи границы 0% и 100% недопустимы; валидные значения лежат строго между ними.",
+      "automation": {
+        "status": "automated",
+        "test": "tests/nvda/test_statistics.py::TestStatisticsPage::test_gross_margin_below_100"
+      }
+    },
+    {
+      "id": "NVDA-STATISTICS-014",
+      "title": "Price to sales ratio: отсутствие числового Current ('—') обрабатывается в POM",
+      "description": "[new] Сценарий sc-09: метрика Price to sales ratio имеет Current='—'; POM не пытается преобразовать его в float.",
+      "preconditions": [
+        "Открыта страница https://www.metatrader.com/en/symbols/nasdaq/nvda/statistics",
+        "Строка 'Price to sales ratio' загружена"
+      ],
+      "test_data": "Price to sales ratio",
+      "steps": [
+        "Открыть https://www.metatrader.com/en/symbols/nasdaq/nvda/statistics",
+        "Прочитать raw Current для 'Price to sales ratio' через метод POM",
+        "Вызвать метод POM, проверяющий отсутствие числового значения (например, assert_metric_current_is_missing)",
+        "Убедиться, что числовая проверка Current не применяется к этой метрике"
+      ],
+      "expected": "Current для Price to sales ratio отображается как '—'; POM возвращает признак отсутствия данных без исключения.",
+      "priority": "high",
+      "type": "positive",
+      "technique": "positive_negative",
+      "rationale": "Выделяем класс метрик с отсутствующим Current ('—') в отличие от класса числовых метрик; предотвращает хрупкую числовую проверку.",
+      "automation": {
+        "status": "automated",
+        "test": "tests/nvda/test_statistics.py::TestStatisticsPage::test_price_to_sales_current_missing"
+      }
+    }
+  ],
+  "promoted_at": "2026-12-18T17:35:13"
+}

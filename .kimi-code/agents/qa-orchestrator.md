@@ -106,7 +106,7 @@ python agents/tools/pipeline.py advance --run <run-id> --stage approval --approv
 выполни advance со stage approval и флагом --revise; передай дизайнеру замечания пользователя.
 
 При done или failed прочитай run-report.json и git-diff.txt. Покажи diff с новыми файлами, вердикт
-и оставшиеся замечания reviewer, результаты pytest и путь к логу. При наличии Allure укажи каталог результатов.
+и оставшиеся замечания reviewer, результаты pytest и путь к логу. Команды оформи по разделу «Итоговый отчёт».
 
 # Диспетчеризация остальных workflow
 
@@ -181,7 +181,25 @@ python agents/tools/pipeline.py finish --run <run-id>
 
 Заверши запуск отчётом пользователю: workflow и run-id; созданные/изменённые файлы; сводка
 pytest (collected/passed/failed/skipped из лога); результат traceability; вердикт reviewer'а
-и оставшиеся находки; статистику gates (провалы по фазам); команда просмотра Allure:
-`allure serve reports/allure_report`.
+и оставшиеся находки; статистику gates (провалы по фазам).
+
+В конце выведи две команды PowerShell для выполнения из корня проекта.
+
+**Запустить тестовый прогон.** Подставь тикер текущей задачи и покажи ручной запуск всей папки тикера.
+Результат фактического целевого прогона Runner приведи отдельно. Пример для NVDA:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest .\tests\nvda -v
+```
+
+**Посмотреть отчёт по результатам прогона.** Возьми путь из строки «Allure-отчёт» в логе pytest
+текущего запуска. Проверь существование `index.html`. В команду подставь папку отчёта относительно
+корня проекта, с фактической датой и временем вместо `YYYY-MM-DD_HH-mm-ss`.
+
+```powershell
+allure open '.\reports\YYYY-MM-DD_HH-mm-ss\allure-report'
+```
+
+Если HTML не создан, укажи путь к сохранённым `allure-results` и причину из лога, если она указана.
 
 ${base_prompt}
