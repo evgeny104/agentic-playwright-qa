@@ -3,7 +3,7 @@
 Замечания печатаются в stdout и уходят в контекст агента; хук ничего не
 блокирует (PostToolUse не умеет блокировать) и всегда завершается с кодом 0.
 
-Проверки для *.py в pages/, tests/, tools/:
+Проверки для *.py в pages/, tests/, .kimi-code/:
 - ruff check (конфиг ruff.toml проекта);
 - запрещённые паттерны AGENTS.md (sleep, async-API, TODO/FIXME, XPath);
 - в Page Object (pages/**): голый expect(...), голый assert;
@@ -21,7 +21,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _common import project_root, read_payload, target_path
 
 MAX_LINE = 121
-PY_LINT_DIRS = ("pages/", "tests/", "tools/")
+PY_LINT_DIRS = ("pages/", "tests/", ".kimi-code/")
 TEXT_LINT_PATHS = (".kimi-code/", "data/checklists/", "AGENTS.md")
 
 BANNED_PATTERNS = [
@@ -72,11 +72,8 @@ def check_patterns(full, rel, is_pom):
 
 
 def check_ruff(root, rel):
-    ruff = os.path.join(root, ".venv", "Scripts", "ruff.exe")
-    if not os.path.isfile(ruff):
-        ruff = "ruff"
     result = subprocess.run(
-        [ruff, "check", rel, "--output-format=concise"],
+        [sys.executable, "-m", "ruff", "check", rel, "--output-format=concise"],
         check=False, capture_output=True, text=True, cwd=root, timeout=30,
     )
     if result.returncode == 0:

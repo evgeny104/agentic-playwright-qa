@@ -18,9 +18,18 @@ python "${KIMI_SKILL_DIR}/scripts/dom_inventory.py" <url> --out <output_dir>/dom
 final_url, title, elements[] (id, kind, name, selector_hint, states) и notes.
 Kinds: link, button, input, heading, table, form, image.
 
+Передай `--run-dir` для записи замеров. `--ready-heading` и повторяемый `--ready-text` задают обязательные
+видимые признаки. `--section-labels` собирает видимые подписи нужных групп, даже если они размечены
+обычными div. Тайм-ауты настраиваются отдельно через `--navigation-timeout-ms` и `--element-timeout-ms`.
+При тайм-ауте запиши, какой признак не подтверждён, или уточни локатор в рамках задачи.
+
+Для необходимых взаимодействий открой `analysis_page` один раз внутри `record_browser`, собери
+`snapshot` на той же странице и выполни нужные действия. После действий используй web-first ожидания.
+Оборачивай связанные операции в `timing.measure("browser", "<interaction>")`.
+
 ## Что зафиксировать в analysis.json
 
-Схема — `tools/schemas/analysis.schema.json` (additionalProperties=false, строго):
+Схема — `.kimi-code/harness/tools/schemas/analysis.schema.json` (additionalProperties=false, строго):
 
 - page: title и final_url из инвентаря (final_url важен при редиректах);
 - elements: только значимые для тестов элементы; selector_hint — из инвентаря, приоритет

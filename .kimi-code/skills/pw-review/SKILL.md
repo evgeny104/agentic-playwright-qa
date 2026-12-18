@@ -20,8 +20,8 @@ whenToUse: При ревью checklist и кода автотестов (аге�
    `assert ` в pages/, `try:` в tests/, `TODO|FIXME`, XPath `//`, CSS-пути с `>` без
    комментария-обоснования.
 4. Длина строк: Grep-паттерн `.{122,}` по files[] — каждое совпадение = находка major.
-5. Достоверность: collected = passed + failed + skipped; тесты из collect_list
-   соответствуют checklist_updates; файлы из files[] существуют.
+5. Достоверность: файлы из files[] существуют. Если переданы pytest_summary и collect_list,
+   проверь счётчики и соответствие собранных тестов checklist_updates.
 6. Качество: ассерты проверяют поведение (видимость, текст, URL), а не CSS-классы и
    внутреннюю структуру; negative-тесты реально проверяют отказ, а не дублируют positive.
 

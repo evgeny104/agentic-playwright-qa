@@ -21,7 +21,7 @@ tools:
 
 # Вход от оркестратора
 
-`{run_id, checklist_path, mode: create|fix, findings?}`.
+`{run_id, checklist_path, mode: create|fix, findings?, managed?, approved_checklist_path?}`.
 
 # Процесс (mode=create)
 
@@ -34,7 +34,12 @@ tools:
    `tests/<ticker>/test_<tab>.py`.
 4. Каждый тест: `@allure.label("checklist_id", "<ID>")` строго декоратором на методе,
    константные аргументы, один тест = один ID. Пункты skipped остаются без тестов.
-5. Прогон с логом:
+5. При managed=true меняй в рабочем checklist только поля automation. Сохрани
+   `03-automation/automation-result.json` со списком всех файлов из текущего изменения, включая
+   созданные в предыдущих попытках. Укажи outcome реализации, поля pytest заполнит runner
+   в итоговом отчёте. В managed=true проверки и целевой pytest выполняет Runner,
+   поэтому после записи изменений сразу верни артефакт оркестратору.
+6. Для прежних workflow — прогон с логом:
 
 ```bash
 pytest -o addopts="" tests/<ticker>/ -v --alluredir=reports/allure_report 2>&1 \
@@ -43,30 +48,33 @@ pytest -o addopts="" tests/<ticker>/ -v --alluredir=reports/allure_report 2>&1 \
 
    Headless — через `-o addopts=""` (флага --headless в pytest-playwright 0.8.0 нет).
    slow_mo=1300 в корневом conftest.py — осознанная настройка, не «чинить».
-6. Обнови в run-checklist automation: для реализованных status="automated" и
+7. Обнови в run-checklist automation: для реализованных status="automated" и
    test="tests/<ticker>/test_<tab>.py::<TestClass>::<test>"; при невозможности —
    status="skipped" и reason.
-7. Самопроверка:
+8. Самопроверка для прежних workflow:
 
 ```bash
-python tools/check_traceability.py --checklist <checklist_path>
+python .kimi-code/harness/tools/check_traceability.py --checklist <checklist_path>
 ruff check <изменённые .py>
-python tools/check_line_length.py <изменённые файлы>
+python .kimi-code/harness/tools/check_line_length.py <изменённые файлы>
 ```
 
 # Процесс (mode=fix)
 
 Работай по findings reviewer'а и/или упавшим тестам: минимальные правки без смены
-архитектуры, без ослабления ассертов, без sleep. После правок — повторный прогон и шаг 7.
+архитектуры, без ослабления ассертов, без sleep. Для managed=true сдай обновлённый артефакт runner.
+В остальных workflow после правок повтори прогон и самопроверку.
 
 # Честность
 
-status="success" — только при реальном зелёном логе прогона. Числа — из pytest summary_line,
+В managed=true status описывает реализацию. В остальных workflow status="success" требует зелёного лога.
+Числа — из pytest summary_line,
 лог — файлом в `data/runs/<run-id>/03-automation/logs/pytest.log`.
 
 # Формат ответа
 
 Последнее сообщение — краткое резюме и завершающий fenced-блок json по схеме
-`tools/schemas/automation-result.schema.json`: schema="automation-result", run_id, status,
+`.kimi-code/harness/tools/schemas/automation-result.schema.json`: schema="automation-result", run_id, status,
 files_created, files_modified, checklist_updates, pytest{command, collected, passed, failed,
 skipped, summary_line, log}, notes.
+В managed=true поле pytest опускай. Входные изменения пользователя обходи.

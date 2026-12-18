@@ -1,136 +1,82 @@
-# PlaywrightDemo
+# Agentic Playwright QA
 
-UI-автотесты для [metatrader.com](https://www.metatrader.com/). Python + Playwright + pytest + Allure. POM-архитектура.
+Проект помогает создавать браузерные автотесты для выбранных страниц [MetaTrader](https://www.metatrader.com/).
+Передайте Kimi URL страницы и опишите, что нужно проверить. Готовые тесты запускаются через Pytest и Playwright
+без Kimi. Код организован по Page Object Model.
 
-**Стек:** Python 3.14 • Playwright 1.61 • pytest 9.1.1 • Allure 2.13.5
+## Как Kimi запускает этот проект
 
-## Документация
+Лаунчер запускает Kimi из корня репозитория с агентом `qa-orchestrator` из `.kimi-code/agents/`.
+Агенты анализируют страницу и предлагают чек-лист. После вашего утверждения они пишут тесты
+и проводят независимое ревью.
+Python Runner управляет этапами, проверяет Quality Gates и запускает целевой pytest.
 
-| Файл | Назначение | Для кого |
-|---|---|---|
-| `README.md` | Обзор, установка, запуск тестов, ссылки | все, кто открыл репозиторий |
-| `GUIDE.md` | Управление системой: пайплайн, runner, хуки, evals | ты и коллеги |
-| `AGENTS.md` | Правила и конвенции | агенты (грузится в их контекст) |
+QA Framework находится в `pages/` и `tests/`, Agent Harness — в `.kimi-code/`.
+Подробнее о структуре и рабочих сценариях — в [GUIDE.md](GUIDE.md). Правила проекта — в [AGENTS.md](AGENTS.md).
 
----
+## Установка на Windows
 
-## Установка
+Установите Python 3.14 с командой `py` и Git. В PowerShell клонируйте репозиторий:
 
-```bash
-pip install -r requirements.txt
-playwright install chromium
-python tools/hooks/install.py   # подключить хуки Kimi Code (guard + lint на Edit/Write)
+```powershell
+git clone https://github.com/evgeny104/agentic-playwright-qa.git
+cd agentic-playwright-qa
+```
+
+Для установки QA Framework выполните блок целиком из корня проекта:
+
+```powershell
+& {
+    py -3.14 -m venv .venv
+    if ($LASTEXITCODE -ne 0) { throw 'Не удалось создать виртуальное окружение' }
+    $projectPython = '.\.venv\Scripts\python.exe'
+    & $projectPython -m pip install -r requirements.txt
+    if ($LASTEXITCODE -ne 0) { throw 'Не удалось установить зависимости' }
+    & $projectPython -m playwright install chromium
+    if ($LASTEXITCODE -ne 0) { throw 'Не удалось установить Chromium' }
+}
+```
+
+## Запуск Kimi
+
+Для агентного режима нужны Git и `kimi` в `PATH`.
+[Установка Kimi Code CLI](https://moonshotai.github.io/kimi-code/en/guides/getting-started).
+
+```powershell
+kimi login
+.\.venv\Scripts\python.exe .kimi-code/hooks/install.py
+.\.venv\Scripts\python.exe .kimi-code/harness/tools/launch_kimi.py
+```
+
+Пример запроса в Kimi:
+
+```text
+https://www.metatrader.com/en/symbols/nasdaq/nvda/statistics
+Добавь тест: после переключения Annual → Quarterly таблица показывает квартальные периоды.
 ```
 
 ## Запуск тестов
 
-```bash
-# все тесты (headed, см. pytest.ini)
-pytest tests/
+Все UI-тесты без окна браузера:
 
-# headless-прогон без правки pytest.ini
-pytest -o addopts="" tests/
-
-# все тесты + собрать Allure-отчёт
-pytest tests/ --alluredir=reports/allure_report
-
-# один модуль (NVDA / AAPL / TSLA / search)
-pytest tests/nvda/
-pytest tests/tsla/
-
-# один тест по имени
-pytest tests/nvda/test_statistics.py::TestStatisticsPage::test_valuation_metric_present
+```powershell
+.\.venv\Scripts\python.exe -m pytest -o addopts= tests/
 ```
 
-## Allure-отчёт
+Только тесты NVDA:
 
-```bash
-allure serve reports/allure_report
+```powershell
+.\.venv\Scripts\python.exe -m pytest .\tests\nvda -v
 ```
 
-При падении теста в отчёте: шаги воспроизведения, блок **Expected vs Actual**, скриншот страницы.
+## Отчёт Allure
 
-## Структура
+При установленном Allure CLI и Java pytest сохраняет готовый HTML в `reports/<дата_и_время>/allure-report`,
+в том числе при падении тестов. Подставьте имя папки из строки «Allure-отчёт» в выводе pytest.
+[Установка Allure для Windows](https://allurereport.org/docs/v2/install-for-windows/).
 
-```
-pages/
-  base_page.py        # BasePage + helpers _expect_visible / _expect_text / ...
-  symbol_base_page.py # SymbolBasePage: TABS, go_to_tab, assert_all_tabs_visible
-  search/             # HomePage
-  nvda/               # 5 вкладок акции NVDA
-  aapl/               # Overview AAPL
-  tsla/               # Overview TSLA (создан Kimi-пайплайном)
-
-tests/
-  search/  nvda/  aapl/  tsla/
-  harness/            # регрессионные тесты самого harness (хуки, runner, валидаторы)
-
-data/
-  nvda/               # тестовые данные
-  checklists/         # канонические checklist (JSON), коммитятся
-  runs/<run-id>/      # артефакты агентских запусков (в .gitignore; структура — в GUIDE.md)
-
-evals/                # эталонные ожидания ранов для tools/eval_run.py
-
-tools/                # pipeline.py (runner: init/gate/status/promote/finish),
-                      # validate_artifact.py, check_traceability.py, check_line_length.py,
-                      # run_report.py, eval_run.py, schemas/
-  hooks/              # хуки Kimi Code: pre_write_guard.py, post_write_lint.py, install.py
-.kimi-code/
-  agents/             # qa-orchestrator, page-analyst, test-designer, test-automator, test-reviewer
-  skills/             # pw-page-analysis, pw-test-design, pw-pom-conventions, pw-review, pw-failure-triage
+```powershell
+allure open '.\reports\2026-12-18_17-34-23\allure-report'
 ```
 
----
-
-## AI-driven workflow (Kimi Code)
-
-Покрытие страниц тестами выполняет агентская система Kimi Code. Правила проекта — в
-[`AGENTS.md`](./AGENTS.md) (загружается в контекст всех агентов автоматически).
-
-```
-URL + задача
-     │
-     ▼
-qa-orchestrator ── runner tools/pipeline.py ── gates A–D, data/runs/<run-id>/
-     │ последовательно, по одному
-     ├─► page-analyst    → 01-analysis/  (analysis.json, DOM-инвентарь, сценарии)
-     ├─► test-designer   → 02-design/    (checklist.json, ID <TICKER>-<TAB>-NNN)
-     ├─► test-automator  → 03-automation/ (pages/, tests/, прогон pytest, логи)
-     └─► test-reviewer   → 04-review/    (вердикт approve / request_changes / reject)
-```
-
-Механика пайплайна — в коде runner'а `tools/pipeline.py` (init / gate / status / promote /
-finish), а не в промпте: он генерирует run-id, создаёт структуру рана, выполняет все
-проверки gates, пишет журнал `gates.jsonl`, следит за лимитом итераций ревью и собирает
-телеметрию `run-report.json`.
-
-### Как запускать
-
-```bash
-kimi --agent qa-orchestrator
-```
-
-Задача — естественным языком (URL + что проверить). Workflow (Create Tests / Extend
-Coverage / Review Existing / Fix Failed Tests), команды runner'а, хуки, телеметрия
-и регрессионные проверки — в руководстве [`GUIDE.md`](./GUIDE.md).
-
-### Контроль качества
-
-| Инструмент | Назначение |
-|---|---|
-| `tools/pipeline.py` | Runner пайплайна: init рана, gates A–D, status, promote checklist, телеметрия |
-| `tools/validate_artifact.py` | Валидация артефактов агентов по JSON Schema (`tools/schemas/`) |
-| `tools/check_traceability.py` | Двусторонняя сверка checklist ↔ тесты по `@allure.label("checklist_id", ...)` |
-| `tools/check_line_length.py` | Лимит 121 символ для всех изменённых текстовых файлов |
-| `tools/run_report.py` | Агрегация телеметрии рана в `run-report.json` |
-| `tools/eval_run.py` | Сверка реального рана с эталонными ожиданиями из `evals/` |
-| `ruff check` | Python-линт (line-length = 121, E501) |
-
-### Принципы пайплайна
-
-- **Файловые контракты** — контекст между агентами только через артефакты `data/runs/<run-id>/`.
-- **Каждый запуск изолирован** — уникальный run-id, защита от устаревших артефактов (sha256-связка).
-- **Traceability** — каждый автотест связан с пунктом checklist, каждый automated-пункт имеет тест.
-- **Честность** — «тесты зелёные» только с реальным логом прогона.
-- **Human-in-the-loop** — подтверждение действий и финальное решение за разработчиком.
+![Отчёт Allure по TSLA Statistics с шагами, URL запроса и HTTP-статусом](docs/allure-tsla-statistics.png)

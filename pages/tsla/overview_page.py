@@ -39,12 +39,13 @@ class TslaOverviewPage(TslaBasePage):
 
     @property
     def chart_container(self) -> Locator:
-        # График без ARIA-роли — CSS по классу контейнера
-        return self.page.locator("div.market-chart")
+        # У графика нет доступной роли. Ссылка полного графика отличает область цены от графиков Financials.
+        chart_area = self.page.locator("div.content").filter(has=self.full_chart_link)
+        return chart_area.locator(":scope > div.chart")
 
     @property
     def chart_svg(self) -> Locator:
-        return self.chart_container.locator("svg")
+        return self.chart_container.locator("svg.s-svg")
 
     def period_button(self, name: str) -> Locator:
         return self.page.get_by_role("button", name=name, exact=True)
@@ -196,13 +197,14 @@ class TslaOverviewPage(TslaBasePage):
             self._expect_visible(self.price_block, description="блок цены")
             self._expect_contains_text(self.price_block, re.compile(r"\d"), description="цифры цены")
 
-    @allure.step("Проверяем график цены и кнопки периодов")
+    @allure.step("Проверяем видимость графика цены и кнопок периода")
     def assert_chart_periods_visible(self) -> None:
-        with allure.step("SVG графика виден"):
+        with allure.step("Ждём до 15 секунд, пока график цены (SVG) станет видимым"):
             self._expect_visible(self.chart_svg, description="SVG графика цены", timeout=15000)
-        for name in CHART_PERIODS:
-            with allure.step(f"Кнопка периода '{name}' видна"):
-                self._expect_visible(self.period_button(name), description=f"кнопка периода «{name}»")
+        with allure.step("Проверяем видимость кнопок выбора периода"):
+            for name in CHART_PERIODS:
+                with allure.step(f"Кнопка периода «{name}» видна"):
+                    self._expect_visible(self.period_button(name), description=f"кнопка периода «{name}»")
 
     @allure.step("Переключаем период графика на '{name}'")
     def select_chart_period(self, name: str) -> None:

@@ -28,3 +28,13 @@ class SymbolBasePage(BasePage):
                     self.tab_link(name),
                     description=f"вкладка навигации «{name}»",
                 )
+
+    @allure.step("Проверяем, что вкладка '{name}' активна")
+    def assert_active_tab(self, name: str) -> None:
+        with allure.step(f"Вкладка '{name}' отмечена как текущая"):
+            self._expect_attribute(
+                self.tab_link(name),
+                "aria-current",
+                "true",
+                description=f"вкладка «{name}» aria-current=true",
+            )

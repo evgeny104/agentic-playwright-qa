@@ -1,7 +1,7 @@
 """Агрегирует телеметрию рана агентского пайплайна в run-report.json.
 
 Использование:
-    python tools/run_report.py data/runs/<run-id>/
+    python .kimi-code/harness/tools/run_report.py data/runs/<run-id>/
 
 Читает артефакты рана (run.json, фазы 01-04, gates.jsonl, pytest.log,
 round-*.json) и пишет run-report.json в корень рана. Скрипт
@@ -16,6 +16,12 @@ import os
 import re
 import sys
 from datetime import datetime
+from pathlib import Path
+
+if __package__:
+    from . import timing
+else:
+    import timing
 
 PHASES = {
     "01-analysis": ["analysis.json", "analysis.md", "dom_inventory.json"],
@@ -134,7 +140,12 @@ def parse_review(run_dir):
 
 def build_report(run_dir):
     run_meta = read_json(os.path.join(run_dir, "run.json")) or {}
+    state = read_json(os.path.join(run_dir, "state.json")) or {}
+    pytest_info = parse_pytest(run_dir)
+    if state:
+        pytest_info = {**(pytest_info or {}), **state["pytest"]} if state.get("pytest") else None
     phases = {name: collect_phase(run_dir, name, expected) for name, expected in PHASES.items()}
+    timings = timing.load(Path(run_dir))
 
     duration_s = None
     created_at = run_meta.get("created_at")
@@ -157,8 +168,10 @@ def build_report(run_dir):
         "duration_s": duration_s,
         "phases": phases,
         "gates": parse_gates(run_dir),
-        "pytest": parse_pytest(run_dir),
+        "pytest": pytest_info,
         "review": parse_review(run_dir),
+        **({"timings": timings} if timings else {}),
+        **({"stage": state["stage"], "problems": state["problems"], "diff": "git-diff.txt"} if state else {}),
     }
 
 
@@ -175,6 +188,47 @@ def print_summary(report):
           f"открытые находки {review['open_findings']}")
     if report["duration_s"] is not None:
         print(f"  длительность: {report['duration_s'] / 60:.1f} мин")
+    for event in report.get("timings", []):
+        if event["kind"] in {"stage", "agent", "gate", "tool"}:
+            print(f"  {event['kind']} {event['name']}: {event['duration_ms'] / 1000:.3f} с ({event['outcome']})")
+
+
+def brief_report(report, run_dir, project_root, files):
+    """Минимальная сводка для оркестратора. Подробный отчёт остаётся в каталоге запуска."""
+    run_dir = Path(run_dir)
+    pytest_info = report["pytest"] or {}
+    log_candidates = [pytest_info.get("log") or "03-automation/logs/pytest.log", "pytest.log"]
+    log = next((name for name in log_candidates if (run_dir / name).is_file()), None)
+    html = None
+    if log is not None:
+        reports = (Path(project_root) / "reports").resolve()
+        for line in (run_dir / log).read_text(encoding="utf-8", errors="replace").splitlines():
+            if not line.strip().startswith("Allure-отчёт: "):
+                continue
+            index = Path(line.strip().removeprefix("Allure-отчёт: ")).resolve()
+            if (index.name == "index.html" and index.parent.name == "allure-report"
+                    and index.is_relative_to(reports) and index.is_file()):
+                html = "reports/" + index.parent.relative_to(reports).as_posix()
+    return {
+        "run_id": report["run_id"],
+        "workflow": report["workflow"],
+        "stage": report.get("stage"),
+        "next_action": "report",
+        "target": report["target"],
+        "files": files,
+        "problems": [problem[:240] for problem in report.get("problems", [])[:3]],
+        "gates": report["gates"],
+        "review": report["review"],
+        "pytest": {
+            "summary": pytest_info.get("summary_line"),
+            "exit_code": pytest_info.get("exit_code"),
+            "log": log,
+            "allure_results": pytest_info.get("allure"),
+            "allure_html": html,
+        },
+        "diff": report.get("diff"),
+        "report": "run-report.json",
+    }
 
 
 def force_utf8():

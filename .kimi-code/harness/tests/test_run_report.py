@@ -1,8 +1,8 @@
-"""Тесты агрегатора телеметрии tools/run_report.py на синтетическом ране."""
+"""Тесты агрегатора телеметрии .kimi-code/harness/tools/run_report.py на синтетическом ране."""
 import json
 import os
 
-from tools.run_report import build_report
+from harness.tools.run_report import brief_report, build_report
 
 RUN_META = {
     "run_id": "20261201-120000-demo-tab-ab12",
@@ -77,3 +77,22 @@ def test_empty_run(tmp_path):
     assert report["gates"] == {"events": 0, "failures": 0, "by_gate": {}}
     assert report["review"]["final_verdict"] is None
     assert report["duration_s"] is None
+
+
+def test_brief_report_only_links_html_from_run_log(tmp_path):
+    run_dir = tmp_path / "data" / "runs" / RUN_META["run_id"]
+    make_full_run(run_dir)
+    html = tmp_path / "reports" / "2026-12-01_12-00-15" / "allure-report" / "index.html"
+    html.parent.mkdir(parents=True)
+    log = run_dir / "03-automation/logs/pytest.log"
+    with log.open("a", encoding="utf-8") as stream:
+        stream.write(f"Allure-отчёт: {html}\n")
+    report = build_report(run_dir)
+    assert brief_report(report, run_dir, tmp_path, [])["pytest"]["allure_html"] is None
+
+    html.touch()
+    result = brief_report(report, run_dir, tmp_path, ["pages/demo/tab_page.py"])
+    assert result["pytest"]["allure_html"] == "reports/2026-12-01_12-00-15/allure-report"
+    assert result["pytest"]["summary"] == "14 passed, 2 skipped in 61.20s"
+    assert result["review"]["final_verdict"] == "approve"
+    assert "phases" not in result and "timings" not in result

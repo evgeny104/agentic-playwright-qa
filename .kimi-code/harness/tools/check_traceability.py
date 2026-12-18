@@ -12,7 +12,7 @@ Scope:
     @allure.label("checklist_id", "<TICKER>-<TAB>-NNN")   # на тест-методе
 
 Использование:
-    python tools/check_traceability.py [--checklist path ...] [--tests-dir tests]
+    python .kimi-code/harness/tools/check_traceability.py [--checklist path ...] [--tests-dir tests]
                                        [--json] [--render-md path] [--strict-all]
 
 Коды выхода: 0 — нет ERROR; 1 — есть ERROR; 2 — ошибка запуска.
@@ -26,8 +26,9 @@ import re
 import subprocess
 import sys
 from collections import defaultdict
+from pathlib import Path
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = str(Path(__file__).resolve().parents[3])
 COLLECT_RE = re.compile(r"^[^\s]+\.py::[^\s\[]+(\[.*\])?$")
 PARAM_SUFFIX_RE = re.compile(r"\[.*\]$")
 
