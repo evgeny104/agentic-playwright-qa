@@ -1,15 +1,15 @@
-"""Тесты gate-валидатора agents/tools/validate_artifact.py на золотых фикстурах.
+"""Тесты gate-валидатора .kimi-code/harness/tools/validate_artifact.py на золотых фикстурах.
 
 Валидные фикстуры обязаны проходить схему, невалидные — отклоняться. Ловит
-«дрейф схем»: рассинхрон agents/tools/schemas/ с тем, что пишут агенты.
+«дрейф схем»: рассинхрон .kimi-code/harness/tools/schemas/ с тем, что пишут агенты.
 """
-import os
 import subprocess
 import sys
+from pathlib import Path
 
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-FIXTURES = os.path.join(ROOT, "agents", "tests", "fixtures")
-SCHEMAS = os.path.join(ROOT, "agents", "tools", "schemas")
+ROOT = Path(__file__).resolve().parents[3]
+FIXTURES = Path(__file__).with_name("fixtures")
+TOOLS = Path(__file__).resolve().parents[1] / "tools"
 
 CASES = [
     ("checklist_valid.json", "checklist.schema.json", 0),
@@ -21,8 +21,8 @@ CASES = [
 
 def test_validate_artifact(artifact, schema, expected_code):
     result = subprocess.run(
-        [sys.executable, os.path.join(ROOT, "agents", "tools", "validate_artifact.py"),
-         os.path.join(FIXTURES, artifact), "--schema", os.path.join(SCHEMAS, schema)],
+        [sys.executable, str(TOOLS / "validate_artifact.py"), str(FIXTURES / artifact),
+         "--schema", str(TOOLS / "schemas" / schema)],
         check=False, capture_output=True, text=True, cwd=ROOT, timeout=30,
     )
     assert result.returncode == expected_code, result.stdout + result.stderr

@@ -36,7 +36,7 @@ output_dir это `data/runs/<run-id>/02-design/`.
 4. Каждый пункт: id, title, description, preconditions, steps, expected, priority, type,
    technique, rationale, automation. На старте automation.status = "manual";
    заведомо неавтоматизируемое — "skipped" с reason.
-5. Запиши `<output_dir>/checklist.json` строго по `agents/tools/schemas/checklist.schema.json`.
+5. Запиши `<output_dir>/checklist.json` строго по `.kimi-code/harness/tools/schemas/checklist.schema.json`.
    Служебные скрипты (правки checklist и т.п.) складывай в `<output_dir>/scratch/`.
    В source_analysis запиши переданные путь к analysis.json и analysis_sha256.
    Если анализ или SHA-256 отсутствуют, верни понятную ошибку оркестратору.

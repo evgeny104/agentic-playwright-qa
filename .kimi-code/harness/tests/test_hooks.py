@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+ROOT = str(Path(__file__).resolve().parents[3])
 HOOKS_DIR = os.path.join(ROOT, ".kimi-code", "hooks")
 
 
@@ -92,10 +92,10 @@ class TestPreWriteGuard:
 class TestPostWriteLint:
     @pytest.fixture
     def bad_file(self):
-        path = os.path.join(ROOT, "agents", "tests", "_tmp_lint_target.py")
+        path = Path(__file__).with_name("_tmp_lint_target.py")
         with open(path, "w", encoding="utf-8") as f:
             f.write("import time\n\ntime.sleep(1)  # TODO убрать\n")
-        yield "agents/tests/_tmp_lint_target.py"
+        yield path.resolve().relative_to(ROOT).as_posix()
         os.unlink(path)
 
     def test_reports_violations(self, bad_file):
@@ -106,7 +106,7 @@ class TestPostWriteLint:
         assert "TODO" in result.stdout
 
     def test_silent_on_clean_file(self):
-        result = run_hook("post_write_lint.py", "agents/tools/check_line_length.py", event="PostToolUse")
+        result = run_hook("post_write_lint.py", ".kimi-code/harness/tools/check_line_length.py", event="PostToolUse")
         assert result.returncode == 0
         assert result.stdout == ""
 

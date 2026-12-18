@@ -5,12 +5,12 @@ run-id, структура каталогов, проверки gates, журн�
 итераций ревью и promote checklist выполняет этот детерминированный скрипт.
 
 Использование:
-    python agents/tools/pipeline.py init --url U --task T --ticker tsla --tab overview \
+    python .kimi-code/harness/tools/pipeline.py init --url U --task T --ticker tsla --tab overview \
         --workflow "Create Tests"
-    python agents/tools/pipeline.py gate A|B|C|D --run <run-id>
-    python agents/tools/pipeline.py status --run <run-id>
-    python agents/tools/pipeline.py promote --run <run-id>
-    python agents/tools/pipeline.py finish --run <run-id>
+    python .kimi-code/harness/tools/pipeline.py gate A|B|C|D --run <run-id>
+    python .kimi-code/harness/tools/pipeline.py status --run <run-id>
+    python .kimi-code/harness/tools/pipeline.py promote --run <run-id>
+    python .kimi-code/harness/tools/pipeline.py finish --run <run-id>
 
 Коды выхода: 0 — успех/gate пройден; 1 — gate провален; 2 — ошибка запуска.
 """
@@ -31,7 +31,7 @@ import validate_artifact
 import workflow
 from run_report import brief_report, build_report, print_summary
 
-ROOT = str(Path(__file__).resolve().parents[2])
+ROOT = str(Path(__file__).resolve().parents[3])
 TOOLS_DIR = Path(__file__).resolve().parent
 RUN_ID_RE = re.compile(r"^\d{8}-\d{6}-[a-z0-9]+(-[a-z0-9]+)*-[0-9a-f]{4}$")
 PHASE_DIRS = ["01-analysis/scratch", "02-design/scratch", "03-automation/logs", "04-review"]

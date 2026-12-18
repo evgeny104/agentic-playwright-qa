@@ -1,28 +1,24 @@
 # Руководство по Agent Harness
 
-Начальная настройка описана в [README.md](README.md). Обязательные правила проекта собраны в [AGENTS.md](AGENTS.md).
+Установка и запуск — в [README.md](README.md). Обязательные правила — в [AGENTS.md](AGENTS.md).
 
 ## Структура проекта
 
 ```text
-pages/                # Page Objects (Search, AAPL, NVDA, TSLA)
-tests/                # UI-тесты и фикстуры
-conftest.py            # настройки браузера, скриншоты падений и сохранение Allure-отчётов
-screenshot_store.py    # реестр страниц для скриншотов
-pytest.ini             # настройки pytest
-agents/tools/          # launcher, runner, схемы JSON и валидаторы
-agents/tests/          # регрессии Agent Harness и фикстуры контрактов
-agents/evals/          # эталонные ожидания запусков
-.kimi-code/agents/     # роли Kimi Code
-.kimi-code/skills/     # навыки и DOM-инвентарь
-.kimi-code/hooks/      # установщик, защита файлов и линт
-data/nvda/             # тестовые данные NVDA
+pages/                 # Page Objects
+tests/                 # UI-тесты и фикстуры
+.kimi-code/
+  agents/              # роли Kimi Code
+  skills/              # навыки и DOM-инвентарь
+  hooks/               # установщик, защита файлов и линт
+  harness/
+    tools/             # launcher, runner, схемы JSON и валидаторы
+    tests/             # регрессии Agent Harness и фикстуры контрактов
+    evals/             # эталонные ожидания запусков
 data/checklists/       # канонические чек-листы
-data/runs/             # локальные артефакты запусков
-reports/               # локальные результаты и HTML-отчёты pytest по прогонам
+data/runs/             # запуски Agent Harness
+reports/               # результаты и HTML-отчёты pytest
 ```
-
-QA Framework запускается через pytest и Playwright. Agent Harness создаёт, расширяет и проверяет покрытие.
 
 ## Выбор сценария работы
 
@@ -33,18 +29,12 @@ QA Framework запускается через pytest и Playwright. Agent Harne
 | Review Existing | Проверить существующие тесты |
 | Fix Failed Tests | Разобрать и исправить падения тестов |
 
-Передайте URL, тикер, вкладку и цель. Для ревью или исправления можно указать тестовый файл и приложить лог.
-Для новой страницы подготовьте изменения в отдельной Git-ветке и передайте их на согласование через Pull Request.
+Передайте Kimi URL, тикер, вкладку и ожидаемое поведение. Для ревью или исправления укажите файл теста и приложите лог.
+Готовьте изменения в отдельной Git-ветке и передавайте их на согласование через Pull Request.
 
-Launcher ограничивает вызов субагента 10 минутами. Для другого лимита укажите миллисекунды:
-
-```powershell
-python agents/tools/launch_kimi.py --timeout-ms 900000
-```
-
-При прямом запуске Kimi лимит задаётся переменной `KIMI_SUBAGENT_TIMEOUT_MS`.
-Для диагностики доставки событий используйте `--trace-file` в режиме `-p`.
-Время этапов и инструментов берите из `timings.jsonl`, поскольку CLI может буферизовать поток событий.
+Тайм-аут субагента — 10 минут. Лаунчер принимает `--timeout-ms 900000`, при прямом запуске Kimi действует
+`KIMI_SUBAGENT_TIMEOUT_MS`. `--trace-file` в режиме `-p` измеряет доставку событий CLI.
+Фактические замеры этапов и инструментов записываются в `timings.jsonl`.
 
 ## Create Tests и Quality Gates
 
@@ -59,55 +49,43 @@ python agents/tools/launch_kimi.py --timeout-ms 900000
 | C | Артефакты и границы изменений, Ruff, длину строк и связь чек-листа с собранными тестами |
 | D | Схему и run-id отчёта независимого ревью |
 
-На этапе `approval` оркестратор показывает чек-лист и ждёт решения пользователя.
-Runner связывает утверждение с SHA-256 показанного чек-листа и проверяет кандидата после Gate C.
-При вердикте `approve` runner запускает целевой pytest, сохраняет лог, код выхода и результаты Allure.
-Канонический чек-лист публикуется только после успешного целевого прогона.
+Runner связывает утверждение пользователя с SHA-256 чек-листа и проверяет неизменность кандидата после Gate C.
+При вердикте `approve` он запускает целевой pytest. Канонический чек-лист сохраняется после успешного прогона.
 
-Провал gate или незавершённый вызов агента допускает одну повторную попытку на этапе.
-Лимит ревью — три раунда, включая первый. После замечаний ревью или падения pytest runner может вернуть
-кандидата на автоматизацию в пределах лимита. После исчерпания попыток запуск завершится отчётом.
-
-Прежние сценарии используют отдельные команды `gate`, `promote` и `finish`.
-В прежнем Gate C обязательна непустая сводка pytest из `automation-result.json`, совпадающая с логом.
-При Extend Coverage сохраните все прежние пункты канонического чек-листа и добавьте новые.
+При сбое на этапе допустим один повтор. Замечания ревью или падение pytest возвращают задачу на автоматизацию
+в пределах трёх раундов ревью, включая первый. Итоговый отчёт сохраняется и при остановке по лимиту.
 
 ## Возобновление и диагностика запуска
 
-Из корня проекта в активированном окружении проверьте состояние по ID:
+Из корня проекта в активированном окружении:
 
 ```powershell
 $run = Read-Host 'Run ID'
-python agents/tools/pipeline.py status --run $run --brief
+$runner = '.kimi-code/harness/tools/pipeline.py'
+python $runner status --run $run --brief
 ```
 
-В Create Tests следуйте полю `next_action`. Перед вызовом субагента используйте `agent-start`.
-После получения результата вызывайте `advance --brief` для текущей стадии. При тайм-ауте или ошибке
-передайте `--agent-outcome timeout` или `--agent-outcome error` и следуйте решению runner о повторе.
+В Create Tests следуйте `next_action`. `agent-start` регистрирует попытку, `advance --brief` принимает результат.
+Субагент завершает вызов после передачи результата. На повторный этап Kimi создаёт новый вызов той же роли
+и передаёт ему артефакты и замечания.
+При сбое вызова передайте в `advance` исход `--agent-outcome timeout` или `--agent-outcome error`.
 
 Если нужно утвердить уже показанный чек-лист на этапе `approval`, используйте SHA-256 из `status`:
 
 ```powershell
 $approval = Read-Host 'approval_sha256'
-python agents/tools/pipeline.py advance --run $run --stage approval --approve $approval
+python $runner advance --run $run --stage approval --approve $approval --brief
 ```
 
-Если чек-лист требует правок, используйте `advance --run $run --stage approval --revise`.
-После обновления сценариев повторите Gate B на стадии `design` и согласуйте новую версию.
+Для правок чек-листа используйте `advance --run $run --stage approval --revise --brief`. Повторите Gate B
+через `advance` на стадии `design` и согласуйте новую версию.
 
-Запуск `gate C` вручную относится к прежним workflow. Для Create Tests проверки выполняет `advance`.
-
-```powershell
-python agents/tools/pipeline.py gate C --run $run
-python agents/tools/run_report.py "data/runs/$run"
-```
+В прежних workflow используйте отдельные команды `gate`, `promote` и `finish`. Gate C сверяет сводку из
+`automation-result.json` с логом pytest. При Extend Coverage добавляйте сценарии к полному каноническому чек-листу.
 
 ### Артефакты запуска
 
-Runner присваивает ID формата `YYYYMMDD-HHMMSS-<ticker>-<tab>-<rand4>`.
-Дата и время в ID берутся из локального времени запуска. `test-designer` сохраняет чек-лист
-в `data/runs/<run-id>/02-design/checklist.json`. После утверждения Runner сохраняет снимок
-`approved-checklist.json` в той же папке для workflow Create Tests.
+ID запуска содержит локальные дату и время: `YYYYMMDD-HHMMSS-<ticker>-<tab>-<rand4>`.
 
 ```text
 data/runs/<run-id>/
@@ -118,47 +96,42 @@ data/runs/<run-id>/
   run-report.json      # итоговый отчёт
   git-diff.txt         # изменения запуска
   01-analysis/         # analysis.json, analysis.md, dom_inventory.json
-  02-design/           # checklist.json и approved-checklist.json
+  02-design/           # черновик checklist.json и утверждённый approved-checklist.json
   03-automation/       # automation-result.json, логи pytest и результаты Allure
   04-review/           # отчёты round-<N>.json
 ```
 
-Служебные пробы и их вывод храните в `scratch/` соответствующей фазы.
-Для разбора падения используйте лог pytest, скриншот Allure и повторный целевой прогон.
-При необходимости добавьте `--tracing=retain-on-failure` на время диагностики.
+Пробы и их вывод храните в `scratch/` своей фазы. Для разбора падения используйте лог pytest и скриншот Allure.
+При диагностическом повторе можно добавить `--tracing=retain-on-failure`.
 
-Если `run-report.json` содержит `pytest.allure`, откройте отчёт запуска:
+После завершения Create Tests `status --brief` показывает путь к готовому HTML. Откройте его так:
 
 ```powershell
-$report = Get-Content "data/runs/$run/run-report.json" -Raw | ConvertFrom-Json
-allure serve "data/runs/$run/$($report.pytest.allure)"
+$report = python $runner status --run $run --brief | ConvertFrom-Json
+allure open $report.pytest.allure_html
 ```
+
+Если сохранились только сырые результаты, используйте `allure serve "data/runs/$run/$($report.pytest.allure_results)"`.
 
 ## Обслуживание хуков
 
-Для установки или обновления хуков выполните `python .kimi-code/hooks/install.py` из корня проекта.
-Установщик добавляет недостающие записи и обновляет устаревшие пути текущей копии.
-Он использует `$KIMI_CODE_HOME/config.toml` или `~/.kimi-code/config.toml`.
-Он проверяет TOML, вызывает `kimi doctor config` при наличии Kimi в `PATH` и сохраняет резервную копию.
-При отключённом отслеживании конфига выполните `/reload` в Kimi.
-
-`pre_write_guard.py` блокирует `Edit` и `Write` для защищённых файлов.
-`post_write_lint.py` сообщает о нарушениях после записи. Список файлов и охват линта см. в [AGENTS.md](AGENTS.md).
+`python .kimi-code/hooks/install.py` из корня проекта обновляет записи текущей копии в
+`$KIMI_CODE_HOME/config.toml` или `~/.kimi-code/config.toml`. Скрипт проверяет TOML и сохраняет резервную копию.
+Если Kimi доступен в `PATH`, установщик вызывает `kimi doctor config`. Для ручной перезагрузки используйте `/reload`.
+Защищённые файлы и охват линта описаны в [AGENTS.md](AGENTS.md).
 
 ## Регрессия Agent Harness
 
 После изменений агентов, навыков, хуков или runner выполните регрессии контрактов:
 
 ```powershell
-python -m pytest -o addopts= agents/tests/ -v
+python -m pytest -o addopts= .kimi-code/harness/tests/ -v
 ```
 
-После сквозного запуска сверяйте артефакты со спецификацией из `agents/evals/`.
-`eval_run.py` читает записи существующего запуска из `data/runs/`. В свежем клоне есть только спецификация.
-Для исторического эталона Overview используйте:
+После сквозного запуска сравните артефакты со спецификацией. Например, для исторического TSLA Overview:
 
 ```powershell
-python agents/tools/eval_run.py agents/evals/tsla-overview.json
+python .kimi-code/harness/tools/eval_run.py .kimi-code/harness/evals/tsla-overview.json
 ```
 
-Спецификация задаёт run-id, требуемые завершённые фазы, пороги pytest, вердикт ревью и лимит провалов gates.
+Спецификация задаёт run-id, фазы, пороги pytest и Gates, вердикт ревью. Для сверки нужны артефакты из `data/runs/`.

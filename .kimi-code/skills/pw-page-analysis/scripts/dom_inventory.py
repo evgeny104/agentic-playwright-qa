@@ -15,7 +15,7 @@ from pathlib import Path
 
 from playwright.sync_api import Error, TimeoutError, sync_playwright
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "agents" / "tools"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "harness" / "tools"))
 import timing
 
 NAV_TIMEOUT_MS = 30000

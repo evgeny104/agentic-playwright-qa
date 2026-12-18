@@ -1,15 +1,14 @@
-"""Тесты runner'а пайплайна agents/tools/pipeline.py на синтетических ранах."""
+"""Тесты runner'а пайплайна .kimi-code/harness/tools/pipeline.py на синтетических ранах."""
 import hashlib
 import json
-import os
 from argparse import Namespace
+from pathlib import Path
 
 import pytest
 
-from agents.tools import pipeline
+from harness.tools import pipeline
 
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-FIXTURES = os.path.join(ROOT, "agents", "tests", "fixtures")
+FIXTURES = Path(__file__).with_name("fixtures")
 RUN_ID = "20261201-120000-demo-tab-ab12"
 
 
@@ -26,7 +25,7 @@ def make_run(tmp_path):
 
 
 def copy_fixture(run_dir, fixture, dest):
-    with open(os.path.join(FIXTURES, fixture), encoding="utf-8") as f:
+    with (FIXTURES / fixture).open(encoding="utf-8") as f:
         data = json.load(f)
     path = run_dir / dest
     path.write_text(json.dumps(data), encoding="utf-8")
@@ -181,7 +180,9 @@ def test_approved_scenarios_cannot_change_during_automation(tmp_path):
     workflow.approve_design(run_dir, state)
     checklist["items"][0]["expected"] = "Изменённый ожидаемый результат"
     workflow.write_json(run_dir / workflow.CHECKLIST, checklist)
-    problems = workflow.check_candidate(run_dir, state, ROOT, pipeline.check_automation, pipeline.gate_b, RUN_ID)
+    problems = workflow.check_candidate(
+        run_dir, state, pipeline.ROOT, pipeline.check_automation, pipeline.gate_b, RUN_ID,
+    )
     assert problems == ["Сценарии изменены после утверждения. Восстановите утверждённые сценарии."]
 
 

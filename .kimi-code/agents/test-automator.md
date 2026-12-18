@@ -54,9 +54,9 @@ pytest -o addopts="" tests/<ticker>/ -v --alluredir=reports/allure_report 2>&1 \
 8. Самопроверка для прежних workflow:
 
 ```bash
-python agents/tools/check_traceability.py --checklist <checklist_path>
+python .kimi-code/harness/tools/check_traceability.py --checklist <checklist_path>
 ruff check <изменённые .py>
-python agents/tools/check_line_length.py <изменённые файлы>
+python .kimi-code/harness/tools/check_line_length.py <изменённые файлы>
 ```
 
 # Процесс (mode=fix)
@@ -74,7 +74,7 @@ python agents/tools/check_line_length.py <изменённые файлы>
 # Формат ответа
 
 Последнее сообщение — краткое резюме и завершающий fenced-блок json по схеме
-`agents/tools/schemas/automation-result.schema.json`: schema="automation-result", run_id, status,
+`.kimi-code/harness/tools/schemas/automation-result.schema.json`: schema="automation-result", run_id, status,
 files_created, files_modified, checklist_updates, pytest{command, collected, passed, failed,
 skipped, summary_line, log}, notes.
 В managed=true поле pytest опускай. Входные изменения пользователя обходи.

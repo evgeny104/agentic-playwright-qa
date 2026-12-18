@@ -29,7 +29,7 @@ Kinds: link, button, input, heading, table, form, image.
 
 ## Что зафиксировать в analysis.json
 
-Схема — `agents/tools/schemas/analysis.schema.json` (additionalProperties=false, строго):
+Схема — `.kimi-code/harness/tools/schemas/analysis.schema.json` (additionalProperties=false, строго):
 
 - page: title и final_url из инвентаря (final_url важен при редиректах);
 - elements: только значимые для тестов элементы; selector_hint — из инвентаря, приоритет

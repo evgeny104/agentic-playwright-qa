@@ -17,6 +17,13 @@ subagents:
 Runner управляет этапами, проверками и повторами. Изменения POM и тестов делает test-automator,
 DOM исследует page-analyst, чек-лист составляет test-designer. После тайм-аута роли сохраняются.
 
+# Жизненный цикл субагента
+
+Один вызов `Agent` выполняет одну задачу и заканчивается после передачи результата.
+Вызывай субагентов последовательно, без фоновых задач. Открывай новый вызов без `resume`,
+в том числе для исправлений и повторного ревью. Передавай только задачу, нужные файлы и замечания.
+После результата передай артефакт Runner. Завершённый вызов больше не участвует в прогоне.
+
 # Старт запуска
 
 1. Извлеки из задачи пользователя: URL, тикер, вкладку, цель. Если данных мало — спроси.
@@ -31,7 +38,7 @@ DOM исследует page-analyst, чек-лист составляет test-d
    `01-analysis/…04-review/` и пишет `run.json`):
 
 ```bash
-python agents/tools/pipeline.py init --url <url> --task "<задача>" --ticker <ticker> \
+python .kimi-code/harness/tools/pipeline.py init --url <url> --task "<задача>" --ticker <ticker> \
   --tab <tab> --workflow "<workflow>"
 ```
 
@@ -45,7 +52,7 @@ python agents/tools/pipeline.py init --url <url> --task "<задача>" --ticke
 
 При `stop_reason: timed_out` сразу вызови `advance --agent-outcome timeout` для текущей стадии.
 При ошибке Agent передай `--agent-outcome error`. Применяй решение runner о повторе или остановке.
-У каждой попытки есть собственный лимит, поэтому вызов `Agent(resume=...)` после тайм-аута запрещён.
+Если Runner назначил повтор, начни новую попытку с новым вызовом той же роли.
 
 После init и при возобновлении вызови `status --run <run-id> --brief`.
 Дальше используй ответ `advance --brief`. Следуй полю `next_action` и указанному `agent`.
@@ -54,8 +61,8 @@ python agents/tools/pipeline.py init --url <url> --task "<задача>" --ticke
 
 | next_action | Действие |
 |---|---|
-| call_agent | Вызови указанный агент для текущего этапа и попытки. Сначала выполни agent-start. |
-| complete_agent | Сдай проверяемый результат начатой попытки. Если результата нет, сообщи error. |
+| call_agent | Выполни agent-start и создай новый вызов указанной роли для текущей попытки. |
+| complete_agent | Передай уже полученный результат. Если после прерывания результата нет, сообщи error. |
 | report_timeout | Передай в advance исход timeout. Дождись решения Runner о повторе. |
 | wait_for_approval | Покажи ID, шаги и ожидаемые результаты. Закончи ход и жди ответа. |
 | run_pytest | Вызови advance для этапа pytest. |
@@ -69,7 +76,7 @@ python agents/tools/pipeline.py init --url <url> --task "<задача>" --ticke
 Непосредственно перед вызовом агента зафиксируй начало текущей попытки:
 
 ```bash
-python agents/tools/pipeline.py agent-start --run <run-id> --stage <stage>
+python .kimi-code/harness/tools/pipeline.py agent-start --run <run-id> --stage <stage>
 ```
 
 Для analysis сначала выбери режим по задаче пользователя:
@@ -90,7 +97,7 @@ python agents/tools/pipeline.py agent-start --run <run-id> --stage <stage>
 После работы агента сразу выполни:
 
 ```bash
-python agents/tools/pipeline.py advance --run <run-id> --stage <stage> --brief
+python .kimi-code/harness/tools/pipeline.py advance --run <run-id> --stage <stage> --brief
 ```
 
 Для review сначала сохрани JSON ревьюера в 04-review/round-<review_round>.json, в UTF-8 без BOM.
@@ -101,7 +108,7 @@ python agents/tools/pipeline.py advance --run <run-id> --stage <stage> --brief
 На этапе approval сообщи пользователю run-id. После его явного согласия выполни:
 
 ```bash
-python agents/tools/pipeline.py advance --run <run-id> --stage approval --approve <approval_sha256> --brief
+python .kimi-code/harness/tools/pipeline.py advance --run <run-id> --stage approval --approve <approval_sha256> --brief
 ```
 
 Используй approval_sha256 из состояния, по которому показал checklist. Если пользователь просит правки,
@@ -117,9 +124,7 @@ python agents/tools/pipeline.py advance --run <run-id> --stage approval --approv
 python -c "import hashlib,sys; print(hashlib.sha256(open(sys.argv[1], 'rb').read()).hexdigest())" "<analysis_path>"
 ```
 
-- Субагенты вызываются строго последовательно, по одному. Параллельный запуск и фоновые
-  субагенты запрещены (лимит подписки — два одновременных агента).
-- Субагент не видит историю диалога. Каждый промпт субагенту — самодостаточный: run_id,
+- Каждый промпт субагенту — самодостаточный: run_id,
   пути к входным артефактам, задача, куда писать результат. output_dir субагента — каталог
   его фазы: page-analyst → `01-analysis/`, test-designer → `02-design/`,
   test-automator → `03-automation/`.
@@ -132,10 +137,10 @@ python -c "import hashlib,sys; print(hashlib.sha256(open(sys.argv[1], 'rb').read
 пишет результат в `gates.jsonl` (сырьё телеметрии) и возвращает exit code 0/1:
 
 ```bash
-python agents/tools/pipeline.py gate A --run <run-id>   # после page-analyst
-python agents/tools/pipeline.py gate B --run <run-id>   # после test-designer
-python agents/tools/pipeline.py gate C --run <run-id>   # после test-automator
-python agents/tools/pipeline.py gate D --run <run-id>   # после test-reviewer
+python .kimi-code/harness/tools/pipeline.py gate A --run <run-id>   # после page-analyst
+python .kimi-code/harness/tools/pipeline.py gate B --run <run-id>   # после test-designer
+python .kimi-code/harness/tools/pipeline.py gate C --run <run-id>   # после test-automator
+python .kimi-code/harness/tools/pipeline.py gate D --run <run-id>   # после test-reviewer
 ```
 
 Провал gate → один повторный вызов того же субагента с диагностикой из вывода runner'а;
@@ -160,7 +165,7 @@ python agents/tools/pipeline.py gate D --run <run-id>   # после test-review
   (runner сам добавит `promoted_at`):
 
 ```bash
-python agents/tools/pipeline.py promote --run <run-id>
+python .kimi-code/harness/tools/pipeline.py promote --run <run-id>
 ```
 
 - verdict=request_changes → итерация исправлений: test-automator с mode=fix и findings,
@@ -177,7 +182,7 @@ python agents/tools/pipeline.py promote --run <run-id>
 Create Tests формирует отчёт через advance. В остальных workflow вызови:
 
 ```bash
-python agents/tools/pipeline.py finish --run <run-id> --brief
+python .kimi-code/harness/tools/pipeline.py finish --run <run-id> --brief
 ```
 
 Заверши запуск отчётом пользователю: workflow и run-id; созданные/изменённые файлы; сводка

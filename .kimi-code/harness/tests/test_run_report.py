@@ -1,8 +1,8 @@
-"""Тесты агрегатора телеметрии agents/tools/run_report.py на синтетическом ране."""
+"""Тесты агрегатора телеметрии .kimi-code/harness/tools/run_report.py на синтетическом ране."""
 import json
 import os
 
-from agents.tools.run_report import brief_report, build_report
+from harness.tools.run_report import brief_report, build_report
 
 RUN_META = {
     "run_id": "20261201-120000-demo-tab-ab12",

@@ -30,7 +30,7 @@ tools:
 
 # Формат ответа
 
-Последнее сообщение — только fenced-блок json по `agents/tools/schemas/review-result.schema.json`:
+Последнее сообщение — только fenced-блок json по `.kimi-code/harness/tools/schemas/review-result.schema.json`:
 schema="review-result", run_id, verdict (approve | request_changes | reject), findings[]
 (path, line, severity: blocker|major|minor|nit, rule, description, recommendation), summary.
 Оркестратор сам сохранит его в `04-review/round-<N>.json` — файлы ты не создаёшь.

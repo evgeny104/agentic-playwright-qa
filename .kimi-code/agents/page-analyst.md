@@ -49,7 +49,7 @@ python .kimi-code/skills/pw-page-analysis/scripts/dom_inventory.py <url> --out <
    через `timing.measure("browser", "<interaction>")`. Используй видимые признаки готовности.
    Запрещены `networkidle`, `wait_for_timeout` и фиксированные паузы.
 3. Зафиксируй результат в `<output_dir>/analysis.json` строго по схеме
-   `agents/tools/schemas/analysis.schema.json`: page, elements (id el-NN, kind из enum,
+   `.kimi-code/harness/tools/schemas/analysis.schema.json`: page, elements (id el-NN, kind из enum,
    selector_hint), scenarios (sc-NN, positive/negative), dependencies, limitations.
    Поле run_id — из входа, analyzed_at — текущее время (ISO).
 4. Напиши `<output_dir>/analysis.md` — человекочитаемое резюме: что на странице, что важно

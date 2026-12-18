@@ -1,7 +1,7 @@
 """Агрегирует телеметрию рана агентского пайплайна в run-report.json.
 
 Использование:
-    python agents/tools/run_report.py data/runs/<run-id>/
+    python .kimi-code/harness/tools/run_report.py data/runs/<run-id>/
 
 Читает артефакты рана (run.json, фазы 01-04, gates.jsonl, pytest.log,
 round-*.json) и пишет run-report.json в корень рана. Скрипт

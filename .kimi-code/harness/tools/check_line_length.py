@@ -10,8 +10,8 @@
 (NUL-байт в первых 8 КБ) и генерируемые файлы пропускаются явно.
 
 Использование:
-    python agents/tools/check_line_length.py --changed
-    python agents/tools/check_line_length.py path1 [path2 ...] [--max 121] [--json]
+    python .kimi-code/harness/tools/check_line_length.py --changed
+    python .kimi-code/harness/tools/check_line_length.py path1 [path2 ...] [--max 121] [--json]
 
 Коды выхода: 0 — нарушений нет; 1 — есть нарушения; 2 — ошибка запуска.
 """

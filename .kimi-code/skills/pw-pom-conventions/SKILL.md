@@ -36,9 +36,9 @@ whenToUse: При создании или правке Page Object и тесто
 
 ```bash
 pytest -o addopts="" tests/<ticker>/ -v --alluredir=reports/allure_report   # headless-прогон
-python agents/tools/check_traceability.py --checklist <checklist.json>             # traceability
+python .kimi-code/harness/tools/check_traceability.py --checklist <checklist.json>             # traceability
 ruff check <изменённые .py>                                                 # линт
-python agents/tools/check_line_length.py <изменённые файлы>                        # длина строк
+python .kimi-code/harness/tools/check_line_length.py <изменённые файлы>                        # длина строк
 ```
 
 Флага --headless в pytest-playwright 0.8.0 нет; headless — только `-o addopts=""`.

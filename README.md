@@ -1,53 +1,20 @@
 # Agentic Playwright QA
 
+Проект помогает создавать браузерные автотесты для выбранных страниц [MetaTrader](https://www.metatrader.com/).
+Передайте Kimi URL страницы и опишите, что нужно проверить. Готовые тесты запускаются через Pytest и Playwright
+без Kimi. Код организован по Page Object Model.
+
 ## Как Kimi запускает этот проект
 
-Скрипт [`launch_kimi.py`](agents/tools/launch_kimi.py) определяет корень репозитория по своему пути
-и запускает Kimi в этом каталоге. При старте новой сессии он передаёт `--agent qa-orchestrator`.
-Kimi находит `qa-orchestrator` среди агентов проекта в `.kimi-code/agents/` и читает инструкции `AGENTS.md`.
+Лаунчер запускает Kimi из корня репозитория с агентом `qa-orchestrator` из `.kimi-code/agents/`.
+Агенты анализируют страницу и предлагают чек-лист. После вашего утверждения они пишут тесты
+и проводят независимое ревью.
+Python Runner управляет этапами, проверяет Quality Gates и запускает целевой pytest.
 
-1. Передайте оркестратору URL страницы и задачу.
-   Например, для `https://www.metatrader.com/en/symbols/nasdaq/nvda/statistics` цель — NVDA Statistics.
-2. В цикле Create Tests сначала `page-analyst` изучает страницу, затем `test-designer` готовит чек-лист.
-   После вашего утверждения `test-automator` пишет тесты, а `test-reviewer` проводит независимое ревью.
-3. После одобрения на ревью Runner выбирает файл по шаблону `tests/<ticker>/test_<tab>.py`.
-   Для NVDA Statistics он передаёт pytest файл [`tests/nvda/test_statistics.py`](tests/nvda/test_statistics.py).
-4. Pytest запускает фикстуру `nvda_statistics` перед каждым тестом файла. Фикстура открывает страницу,
-   затем тест выполняет свою проверку, например ищет финансовую метрику в таблице.
+QA Framework находится в `pages/` и `tests/`, Agent Harness — в `.kimi-code/`.
+Подробнее о структуре и рабочих сценариях — в [GUIDE.md](GUIDE.md). Правила проекта — в [AGENTS.md](AGENTS.md).
 
-## О проекте
-
-Проект для разработки и запуска браузерных автотестов сайта [MetaTrader](https://www.metatrader.com/).
-Он проверяет поиск и страницы инструментов AAPL, NVDA и TSLA.
-
-## Какие задачи решает проект
-
-- Запускает UI-тесты локально через pytest и Playwright независимо от Kimi.
-- Помогает создавать и расширять покрытие по чек-листу, который пользователь утверждает до автоматизации.
-- Связывает сценарии с автотестами и проверяет изменения через Quality Gates, независимое ревью и pytest.
-- Формирует Allure-отчёты с шагами, URL, HTTP-статусами и скриншотами при падении.
-
-Фрагмент Allure-отчёта для TSLA Statistics с описанием сценария, URL запроса, HTTP-статусом и шагами проверки.
-
-![Отчёт Allure по TSLA Statistics](docs/allure-tsla-statistics.png)
-
-## Технологический стек
-
-- Python 3.14, pytest и pytest-playwright.
-- Playwright 1.61 (синхронный API) и Page Object Model.
-- Allure Report для отчётности, Kimi Code CLI для агентного контура и Ruff для линтинга.
-
-## Архитектура
-
-| Контур | Каталоги | Назначение |
-| --- | --- | --- |
-| QA Framework | `pages/`, `tests/`, `data/nvda/` | Page Objects, UI-тесты и тестовые данные |
-| Agent Harness | `agents/`, `.kimi-code/` | Оркестрация, настройки Kimi и контроль качества |
-
-Канонические чек-листы хранятся в `data/checklists/`, артефакты запусков — в `data/runs/`.
-Подробное дерево проекта приведено в [GUIDE.md](GUIDE.md). Обязательные правила собраны в [AGENTS.md](AGENTS.md).
-
-## Установка и окружение
+## Установка на Windows
 
 Установите Python 3.14 с командой `py` и Git. В PowerShell клонируйте репозиторий:
 
@@ -70,10 +37,7 @@ cd agentic-playwright-qa
 }
 ```
 
-Команды ниже вызывают Python из `.venv` напрямую. Если выполнили `.\.venv\Scripts\Activate.ps1`,
-можно использовать короткую команду `python`.
-
-## Настройка Kimi и запуск агентной системы
+## Запуск Kimi
 
 Для агентного режима нужны Git и `kimi` в `PATH`.
 [Установка Kimi Code CLI](https://moonshotai.github.io/kimi-code/en/guides/getting-started).
@@ -81,31 +45,38 @@ cd agentic-playwright-qa
 ```powershell
 kimi login
 .\.venv\Scripts\python.exe .kimi-code/hooks/install.py
-.\.venv\Scripts\python.exe agents/tools/launch_kimi.py
+.\.venv\Scripts\python.exe .kimi-code/harness/tools/launch_kimi.py
 ```
 
-## Запуск тестов и отчёт Allure
+Пример запроса в Kimi:
 
-Запустите UI-тесты без окна браузера:
+```text
+https://www.metatrader.com/en/symbols/nasdaq/nvda/statistics
+Добавь тест: после переключения Annual → Quarterly таблица показывает квартальные периоды.
+```
+
+## Запуск тестов
+
+Все UI-тесты без окна браузера:
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -o addopts= tests/
 ```
 
-Для HTML-отчёта установите Allure Report CLI и настройте Java.
-[Установка Allure для Windows](https://allurereport.org/docs/v2/install-for-windows/).
-
-Pytest сохраняет результаты в `reports/YYYY-MM-DD_HH-mm-ss/allure-results`. При доступном Allure CLI
-рядом создаётся `allure-report`, а путь к нему выводится в терминале.
-
-Чтобы запустить все тесты NVDA, выполните:
+Только тесты NVDA:
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest .\tests\nvda -v
 ```
 
-Для просмотра отчёта подставьте дату и время из строки «Allure-отчёт» в выводе pytest:
+## Отчёт Allure
+
+При установленном Allure CLI и Java pytest сохраняет готовый HTML в `reports/<дата_и_время>/allure-report`,
+в том числе при падении тестов. Подставьте имя папки из строки «Allure-отчёт» в выводе pytest.
+[Установка Allure для Windows](https://allurereport.org/docs/v2/install-for-windows/).
 
 ```powershell
 allure open '.\reports\2026-12-18_17-34-23\allure-report'
 ```
+
+![Отчёт Allure по TSLA Statistics с шагами, URL запроса и HTTP-статусом](docs/allure-tsla-statistics.png)

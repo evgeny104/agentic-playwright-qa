@@ -58,7 +58,7 @@ def main(argv=None):
         parser.error("--trace-file сам включает --output-format stream-json")
     is_resume = any(arg in {"-S", "--session", "-c", "--continue"} or arg.startswith("--session=")
                     for arg in kimi_args)
-    root = Path(__file__).resolve().parents[2]
+    root = Path(__file__).resolve().parents[3]
     env = {**os.environ, TIMEOUT_ENV: str(args.timeout_ms),
            "PATH": os.pathsep.join((str(Path(sys.executable).parent), os.environ.get("PATH", "")))}
     command = ["kimi", *([] if is_resume else ["--agent", "qa-orchestrator"]), *kimi_args]

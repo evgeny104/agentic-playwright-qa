@@ -1,7 +1,8 @@
 import json
 from io import StringIO
+from pathlib import Path
 
-from agents.tools import launch_kimi
+from harness.tools import launch_kimi
 
 
 def test_tool_trace_pairs_calls_without_storing_input_or_output(capsys):
@@ -23,7 +24,8 @@ def test_launcher_sets_timeout_and_keeps_interactive_cli(monkeypatch):
     def run(command, *, cwd, env):
         assert command == ["kimi", "--agent", "qa-orchestrator"]
         assert env["KIMI_SUBAGENT_TIMEOUT_MS"] == "600000"
-        assert (cwd / ".kimi-code").is_dir()
+        assert cwd == Path(__file__).resolve().parents[3]
+        assert (cwd / ".kimi-code/agents/qa-orchestrator.md").is_file()
         return 0
 
     monkeypatch.delenv("KIMI_SUBAGENT_TIMEOUT_MS", raising=False)
