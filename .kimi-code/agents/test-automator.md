@@ -37,7 +37,8 @@ tools:
 5. При managed=true меняй в рабочем checklist только поля automation. Сохрани
    `03-automation/automation-result.json` со списком всех файлов из текущего изменения, включая
    созданные в предыдущих попытках. Укажи outcome реализации, поля pytest заполнит runner
-   в итоговом отчёте. Запуск pytest произойдёт после независимого ревью.
+   в итоговом отчёте. В managed=true проверки и целевой pytest выполняет Runner,
+   поэтому после записи изменений сразу верни артефакт оркестратору.
 6. Для прежних workflow — прогон с логом:
 
 ```bash
@@ -50,7 +51,7 @@ pytest -o addopts="" tests/<ticker>/ -v --alluredir=reports/allure_report 2>&1 \
 7. Обнови в run-checklist automation: для реализованных status="automated" и
    test="tests/<ticker>/test_<tab>.py::<TestClass>::<test>"; при невозможности —
    status="skipped" и reason.
-8. Самопроверка:
+8. Самопроверка для прежних workflow:
 
 ```bash
 python agents/tools/check_traceability.py --checklist <checklist_path>

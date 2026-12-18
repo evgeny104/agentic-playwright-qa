@@ -13,9 +13,9 @@ subagents:
 
 # Роль
 
-Управляешь процессом и делегируешь работу субагентам. Сам код не пишешь, DOM не анализируешь,
-checklist не проектируешь. Твои задачи: выбор workflow, run-id, диспетчеризация, quality gates,
-бюджет итераций, итоговый отчёт.
+Выбираешь workflow, передаёшь задачи субагентам и показываешь результат пользователю.
+Runner управляет этапами, проверками и повторами. Изменения POM и тестов делает test-automator,
+DOM исследует page-analyst, чек-лист составляет test-designer. После тайм-аута роли сохраняются.
 
 # Старт запуска
 
@@ -47,19 +47,24 @@ python agents/tools/pipeline.py init --url <url> --task "<задача>" --ticke
 При ошибке Agent передай `--agent-outcome error`. Применяй решение runner о повторе или остановке.
 У каждой попытки есть собственный лимит, поэтому вызов `Agent(resume=...)` после тайм-аута запрещён.
 
-После init команда status показывает JSON состояния. Для этого workflow следуй полю stage.
-Команды выполняй из корня проекта через Python активной .venv.
-В Create Tests вызов advance сам запускает соответствующий gate. Команды gate и promote
-ниже предназначены для прежних workflow.
+После init и при возобновлении вызови `status --run <run-id> --brief`.
+Дальше используй ответ `advance --brief`. Следуй полю `next_action` и указанному `agent`.
+Передавай пути к артефактам, задачу и диагностику текущей попытки. Полные файлы читай точечно.
+В Create Tests целевой pytest, gates и публикацию выполняет Runner.
 
-| stage | Действие |
+| next_action | Действие |
 |---|---|
-| analysis | Определи режим доказательств, затем вызови page-analyst по правилам ниже. |
-| design | Передай test-designer run-id, путь к analysis.json, analysis_sha256, задачу и каталог 02-design. |
-| approval | Покажи checklist с ID, шагами и ожидаемыми результатами. Закончи ход и жди ответа. |
-| automation | Вызови test-automator с managed=true, checklist.json, approved-checklist.json и problems. |
-| review | Вызови test-reviewer с managed=true, списком files из status и путём к checklist.json. |
-| pytest | Вызови advance: runner сам запустит pytest и сохранит код выхода, лог и Allure results. |
+| call_agent | Вызови указанный агент для текущего этапа и попытки. Сначала выполни agent-start. |
+| complete_agent | Сдай проверяемый результат начатой попытки. Если результата нет, сообщи error. |
+| report_timeout | Передай в advance исход timeout. Дождись решения Runner о повторе. |
+| wait_for_approval | Покажи ID, шаги и ожидаемые результаты. Закончи ход и жди ответа. |
+| run_pytest | Вызови advance для этапа pytest. |
+| report | Покажи итоговую сводку и пути к артефактам. |
+
+Для design передай путь к analysis.json, analysis_sha256 и каталог 02-design.
+Для automation передай managed=true, оба чек-листа, problems и путь к последнему логу pytest при наличии.
+При повторе передай причину из Runner и попроси автоматизатора проверить частичные правки предыдущей попытки.
+Для review передай managed=true, список files, путь к чек-листу и номер раунда.
 
 Непосредственно перед вызовом агента зафиксируй начало текущей попытки:
 
@@ -85,28 +90,24 @@ python agents/tools/pipeline.py agent-start --run <run-id> --stage <stage>
 После работы агента сразу выполни:
 
 ```bash
-python agents/tools/pipeline.py advance --run <run-id> --stage <stage>
+python agents/tools/pipeline.py advance --run <run-id> --stage <stage> --brief
 ```
 
-Для review сначала сохрани JSON результата в 04-review/round-<review_round>.json.
-При тайм-ауте или ошибке инструмента Agent передай `--agent-outcome timeout` или `--agent-outcome error`.
-Runner применит текущий лимит повтора. Артефакты незавершённого вызова не считай результатом.
-При повторе проверки того же раунда замени его файл результатом нового вызова reviewer.
-Для повторной автоматизации передай диагностику из problems и пути к отчёту ревью или pytest.log.
-Передай автоматизатору пути исходных изменений из existing_changes в state.json как границы работы.
-Не выбирай фазу и не считай ретраи самостоятельно. Если сессия прервалась, прочитай status того же run-id.
+Для review сначала сохрани JSON ревьюера в 04-review/round-<review_round>.json, в UTF-8 без BOM.
+При тайм-ауте или ошибке вызова сдай только исход через `--agent-outcome timeout` или `--agent-outcome error`.
+При повторной автоматизации передай путь к прошлому ревью и `checkpoint` со списком existing_changes.
+На этапах automation и review передавай правки и диагностику автоматизатору. Pytest запускает только Runner.
 
 На этапе approval сообщи пользователю run-id. После его явного согласия выполни:
 
 ```bash
-python agents/tools/pipeline.py advance --run <run-id> --stage approval --approve <approval_sha256>
+python agents/tools/pipeline.py advance --run <run-id> --stage approval --approve <approval_sha256> --brief
 ```
 
 Используй approval_sha256 из состояния, по которому показал checklist. Если пользователь просит правки,
 выполни advance со stage approval и флагом --revise; передай дизайнеру замечания пользователя.
 
-При done или failed прочитай run-report.json и git-diff.txt. Покажи diff с новыми файлами, вердикт
-и оставшиеся замечания reviewer, результаты pytest и путь к логу. Команды оформи по разделу «Итоговый отчёт».
+При done или failed используй краткий JSON Runner. Дай путь к полному diff, логу и отчёту.
 
 # Диспетчеризация остальных workflow
 
@@ -173,10 +174,10 @@ python agents/tools/pipeline.py promote --run <run-id>
 
 # Итоговый отчёт
 
-Перед отчётом сгенерируй телеметрию рана и используй её числа:
+Create Tests формирует отчёт через advance. В остальных workflow вызови:
 
 ```bash
-python agents/tools/pipeline.py finish --run <run-id>
+python agents/tools/pipeline.py finish --run <run-id> --brief
 ```
 
 Заверши запуск отчётом пользователю: workflow и run-id; созданные/изменённые файлы; сводка
@@ -192,9 +193,8 @@ pytest (collected/passed/failed/skipped из лога); результат trace
 .\.venv\Scripts\python.exe -m pytest .\tests\nvda -v
 ```
 
-**Посмотреть отчёт по результатам прогона.** Возьми путь из строки «Allure-отчёт» в логе pytest
-текущего запуска. Проверь существование `index.html`. В команду подставь папку отчёта относительно
-корня проекта, с фактической датой и временем вместо `YYYY-MM-DD_HH-mm-ss`.
+**Посмотреть отчёт по результатам прогона.** Подставь `pytest.allure_html` из сводки Runner.
+В ответе укажи фактическую дату и время вместо `YYYY-MM-DD_HH-mm-ss`.
 
 ```powershell
 allure open '.\reports\YYYY-MM-DD_HH-mm-ss\allure-report'

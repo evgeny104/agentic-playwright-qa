@@ -193,6 +193,44 @@ def print_summary(report):
             print(f"  {event['kind']} {event['name']}: {event['duration_ms'] / 1000:.3f} с ({event['outcome']})")
 
 
+def brief_report(report, run_dir, project_root, files):
+    """Минимальная сводка для оркестратора. Подробный отчёт остаётся в каталоге запуска."""
+    run_dir = Path(run_dir)
+    pytest_info = report["pytest"] or {}
+    log_candidates = [pytest_info.get("log") or "03-automation/logs/pytest.log", "pytest.log"]
+    log = next((name for name in log_candidates if (run_dir / name).is_file()), None)
+    html = None
+    if log is not None:
+        reports = (Path(project_root) / "reports").resolve()
+        for line in (run_dir / log).read_text(encoding="utf-8", errors="replace").splitlines():
+            if not line.strip().startswith("Allure-отчёт: "):
+                continue
+            index = Path(line.strip().removeprefix("Allure-отчёт: ")).resolve()
+            if (index.name == "index.html" and index.parent.name == "allure-report"
+                    and index.is_relative_to(reports) and index.is_file()):
+                html = "reports/" + index.parent.relative_to(reports).as_posix()
+    return {
+        "run_id": report["run_id"],
+        "workflow": report["workflow"],
+        "stage": report.get("stage"),
+        "next_action": "report",
+        "target": report["target"],
+        "files": files,
+        "problems": [problem[:240] for problem in report.get("problems", [])[:3]],
+        "gates": report["gates"],
+        "review": report["review"],
+        "pytest": {
+            "summary": pytest_info.get("summary_line"),
+            "exit_code": pytest_info.get("exit_code"),
+            "log": log,
+            "allure_results": pytest_info.get("allure"),
+            "allure_html": html,
+        },
+        "diff": report.get("diff"),
+        "report": "run-report.json",
+    }
+
+
 def force_utf8():
     """Переводит stdout/stderr в UTF-8 (Windows-консоль по умолчанию — cp1251)."""
     for stream in (sys.stdout, sys.stderr):

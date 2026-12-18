@@ -65,8 +65,10 @@ def test_create_tests_requires_approval_and_uses_pytest_exit_code(tmp_path, monk
     workflow.write_json(run_dir / workflow.CHECKLIST, checklist)
 
     def advance(stage, approve=None):
-        return pipeline.cmd_advance(Namespace(data_dir=str(tmp_path), run=RUN_ID, stage=stage,
-                                              approve=approve, revise=False))
+        args = Namespace(data_dir=str(tmp_path), run=RUN_ID, stage=stage, approve=approve, revise=False)
+        if stage in pipeline.AGENTS and pipeline.cmd_agent_start(args) != 0:
+            return 2
+        return pipeline.cmd_advance(args)
 
     assert advance("automation") == 2
     assert advance("analysis") == 0
@@ -115,21 +117,33 @@ def test_create_tests_limits_gate_retries(tmp_path):
     state = workflow.initial_state([])
     args = Namespace(data_dir=str(tmp_path), run=RUN_ID, stage="analysis", approve=None, revise=False)
     workflow.write_json(run_dir / "state.json", state)
+    assert pipeline.cmd_agent_start(args) == 0
     assert pipeline.cmd_advance(args) == 0
     assert workflow.read_json(run_dir / "state.json")["attempt"] == 2
+    assert pipeline.cmd_agent_start(args) == 0
     assert pipeline.cmd_advance(args) == 1
     assert workflow.read_json(run_dir / "state.json")["stage"] == "failed"
 
 
-def test_agent_timeout_is_recorded_and_retried_without_running_gate(tmp_path):
+def test_agent_timeout_is_recorded_and_retried_without_running_gate(tmp_path, capsys):
     run_dir = make_run(tmp_path)
     workflow = pipeline.workflow
     copy_fixture(run_dir, "analysis_valid.json", "01-analysis/analysis.json")
     workflow.write_json(run_dir / "state.json", workflow.initial_state([]))
     args = Namespace(data_dir=str(tmp_path), run=RUN_ID, stage="analysis", approve=None, revise=False,
-                     agent_outcome="timeout")
+                     agent_outcome="timeout", brief=True)
+    assert pipeline.cmd_status(args) == 0
+    assert json.loads(capsys.readouterr().out)["next_action"] == "call_agent"
+    assert pipeline.cmd_advance(args) == 2
+    capsys.readouterr()
     assert pipeline.cmd_agent_start(args) == 0
+    assert pipeline.cmd_status(args) == 0
+    assert json.loads(capsys.readouterr().out)["next_action"] == "complete_agent"
+    assert pipeline.cmd_agent_start(args) == 2
+    capsys.readouterr()
     assert pipeline.cmd_advance(args) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert (result["next_action"], result["agent"], result["attempt"]) == ("call_agent", "page-analyst", 2)
     state = workflow.read_json(run_dir / "state.json")
     assert (state["stage"], state["attempt"]) == ("analysis", 2)
     assert not (run_dir / "gates.jsonl").exists()

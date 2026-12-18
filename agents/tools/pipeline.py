@@ -29,7 +29,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import timing
 import validate_artifact
 import workflow
-from run_report import build_report, print_summary
+from run_report import brief_report, build_report, print_summary
 
 ROOT = str(Path(__file__).resolve().parents[2])
 TOOLS_DIR = Path(__file__).resolve().parent
@@ -278,6 +278,16 @@ def cmd_gate(args):
 def cmd_status(args):
     run_dir = run_dir_of(args)
     state = read_json(workflow.state_path(run_dir))
+    if getattr(args, "brief", False):
+        if state is None:
+            print(json.dumps({"run_id": args.run, "managed": False}))
+        else:
+            report = read_json(Path(run_dir) / "run-report.json") if state["stage"] in workflow.TERMINAL_STAGES else None
+            if report:
+                print(json.dumps(brief_report(report, run_dir, ROOT, state.get("files", [])), ensure_ascii=False))
+            else:
+                show_brief_state(args.run, state)
+        return 0
     if state:
         workflow.show_state(state)
     events = []
@@ -306,13 +316,14 @@ def cmd_promote(args):
     return promote_checklist(args, run_dir)
 
 
-def promote_checklist(args, run_dir, *, new_only=False):
+def promote_checklist(args, run_dir, *, new_only=False, quiet=False):
     meta = read_json(os.path.join(run_dir, "run.json")) or {}
     target = meta.get("target") or {}
     checklist_path = os.path.join(run_dir, "02-design", "checklist.json")
     checklist = read_json(checklist_path)
     if checklist is None:
-        print("Нечего promote: нет валидного 02-design/checklist.json")
+        if not quiet:
+            print("Нечего promote: нет валидного 02-design/checklist.json")
         return 2
     checklist["promoted_at"] = now_iso()
     dest_dir = os.path.join(args.data_dir, "checklists",
@@ -324,9 +335,11 @@ def promote_checklist(args, run_dir, *, new_only=False):
             json.dump(checklist, f, ensure_ascii=False, indent=2)
             f.write("\n")
     except OSError as exc:
-        print(f"Не удалось опубликовать checklist: {exc}")
+        if not quiet:
+            print(f"Не удалось опубликовать checklist: {exc}")
         return 2
-    print(f"Checklist promote'нут: {dest}")
+    if not quiet:
+        print(f"Checklist promote'нут: {dest}")
     return 0
 
 
@@ -343,13 +356,36 @@ def cmd_finish(args):
     with open(out_path, "w", encoding="utf-8", newline="\n") as f:
         json.dump(report, f, ensure_ascii=False, indent=2)
         f.write("\n")
-    print_summary(report)
-    print(f"  записан: {out_path}")
+    if getattr(args, "brief", False):
+        files = state.get("files", []) if state else []
+        print(json.dumps(brief_report(report, run_dir, ROOT, files), ensure_ascii=False))
+    else:
+        print_summary(report)
+        print(f"  записан: {out_path}")
     return 0
 
 
 AGENTS = {"analysis": "page-analyst", "design": "test-designer",
           "automation": "test-automator", "review": "test-reviewer"}
+
+
+def show_brief_state(run_id, state):
+    stage = state["stage"]
+    agent = AGENTS.get(stage)
+    if agent:
+        action = "complete_agent" if state.get("agent_started_at") else "call_agent"
+        if action == "complete_agent" and agent_outcome(state, "ok") == "timeout":
+            action = "report_timeout"
+    else:
+        action = {"approval": "wait_for_approval", "pytest": "run_pytest"}.get(stage, "report")
+    keys = ("attempt", "review_round", "approval_sha256", "analysis_sha256", "files")
+    result = {key: state[key] for key in keys if key in state}
+    print(json.dumps({
+        "run_id": run_id, "stage": stage, "next_action": action, "agent": agent,
+        "checkpoint": "state.json", "pytest_log": (state.get("pytest") or {}).get("log"),
+        "problems": [problem[:240] for problem in state["problems"][:3]],
+        **result,
+    }, ensure_ascii=False))
 
 
 def cmd_agent_start(args):
@@ -358,9 +394,11 @@ def cmd_agent_start(args):
     if not state or state["stage"] != args.stage:
         print("Этап не совпадает с текущим. Проверьте status.")
         return 2
-    if not state.get("agent_started_at"):
-        state["agent_started_at"] = timing.now()
-        workflow.write_json(workflow.state_path(run_dir), state)
+    if state.get("agent_started_at"):
+        print("Попытка уже начата. Завершите её через advance до нового вызова агента.")
+        return 2
+    state["agent_started_at"] = timing.now()
+    workflow.write_json(workflow.state_path(run_dir), state)
     return 0
 
 
@@ -407,7 +445,11 @@ def cmd_advance(args):
     attempt = state["attempt"]
     review_round = state["review_round"]
     outcome = agent_outcome(state, getattr(args, "agent_outcome", "ok"))
-    if outcome != "ok" and (args.stage not in AGENTS or not state.get("agent_started_at")):
+    brief = getattr(args, "brief", False)
+    if args.stage in AGENTS and not state.get("agent_started_at"):
+        print("Зарегистрируйте попытку через agent-start до передачи результата субагента.")
+        return 2
+    if outcome != "ok" and args.stage not in AGENTS:
         print("Результат ошибки допустим после agent-start для текущего субагента.")
         return 2
     if args.stage == "approval":
@@ -431,7 +473,7 @@ def cmd_advance(args):
             else:
                 archive_incomplete(run_dir, args.stage, attempt, review_round)
                 workflow.retry_gate(state, [f"{AGENTS[args.stage]}: {outcome}. Артефакты этой попытки не проверены."])
-    if state["stage"] == "done" and promote_checklist(args, run_dir, new_only=True):
+    if state["stage"] == "done" and promote_checklist(args, run_dir, new_only=True, quiet=brief):
         workflow.transition(state, "failed", ["Канонический checklist не опубликован."])
     finished = timing.now()
     timing.record(run_dir, kind="stage", source="runner", name=args.stage, stage=args.stage,
@@ -440,12 +482,15 @@ def cmd_advance(args):
                   outcome=outcome if outcome != "ok" else ("failed" if state["problems"] else "ok"))
     state["stage_entered_at"] = finished
     workflow.write_json(workflow.state_path(run_dir), state)
-    workflow.show_state(state)
+    if not brief:
+        workflow.show_state(state)
     if state["stage"] == "done":
         return cmd_finish(args)
     if state["stage"] == "failed":
         cmd_finish(args)
         return 1
+    if brief:
+        show_brief_state(args.run, state)
     return 0
 
 
@@ -475,6 +520,7 @@ def main():
     p_advance.add_argument("--run", required=True)
     p_advance.add_argument("--stage", choices=workflow.ACTIVE_STAGES, required=True)
     p_advance.add_argument("--agent-outcome", choices=("ok", "timeout", "error"), default="ok")
+    p_advance.add_argument("--brief", action="store_true", help="показать только краткий JSON")
     approval = p_advance.add_mutually_exclusive_group()
     approval.add_argument("--approve", metavar="SHA256")
     approval.add_argument("--revise", action="store_true")
@@ -491,6 +537,8 @@ def main():
             ("finish", cmd_finish, "сгенерировать run-report.json")]:
         p = sub.add_parser(name, help=help_text)
         p.add_argument("--run", required=True)
+        if name in {"status", "finish"}:
+            p.add_argument("--brief", action="store_true", help="показать только краткий JSON")
         p.set_defaults(func=func)
 
     args = parser.parse_args()

@@ -78,11 +78,11 @@ Runner связывает утверждение с SHA-256 показанног
 
 ```powershell
 $run = Read-Host 'Run ID'
-python agents/tools/pipeline.py status --run $run
+python agents/tools/pipeline.py status --run $run --brief
 ```
 
-В Create Tests продолжайте стадию из `status`. Перед вызовом субагента используйте `agent-start`.
-После получения результата вызывайте `advance` для текущей стадии. При тайм-ауте или ошибке
+В Create Tests следуйте полю `next_action`. Перед вызовом субагента используйте `agent-start`.
+После получения результата вызывайте `advance --brief` для текущей стадии. При тайм-ауте или ошибке
 передайте `--agent-outcome timeout` или `--agent-outcome error` и следуйте решению runner о повторе.
 
 Если нужно утвердить уже показанный чек-лист на этапе `approval`, используйте SHA-256 из `status`:
