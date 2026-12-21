@@ -9,8 +9,8 @@
 - в Page Object (pages/**): голый expect(...), голый assert;
 - длина строки <= 121 (табуляция = 1 символ).
 
-Для *.md в .kimi-code/, AGENTS.md и *.json в data/checklists/ — только
-длина строки.
+Для *.md в .kimi-code/, AGENTS.md и *.json в .kimi-code/data/checklists/ — только
+длина строки. Рабочие артефакты .kimi-code/data/runs/ проверяются Runner.
 """
 import os
 import re
@@ -22,7 +22,7 @@ from _common import project_root, read_payload, target_path
 
 MAX_LINE = 121
 PY_LINT_DIRS = ("pages/", "tests/", ".kimi-code/")
-TEXT_LINT_PATHS = (".kimi-code/", "data/checklists/", "AGENTS.md")
+RUNS_PREFIX = ".kimi-code/data/runs/"
 
 BANNED_PATTERNS = [
     (re.compile(r"\btime\.sleep\(|wait_for_timeout\("),
@@ -94,12 +94,14 @@ def main():
 
     findings = []
     normalized = rel.replace("\\", "/")
+    if normalized.startswith(RUNS_PREFIX):
+        return 0
     if normalized.endswith(".py") and normalized.startswith(PY_LINT_DIRS):
         findings += check_line_length(os.path.join(root, rel), normalized)
         findings += check_patterns(os.path.join(root, rel), normalized,
                                    is_pom=normalized.startswith("pages/"))
         findings += check_ruff(root, normalized)
-    elif normalized.startswith(TEXT_LINT_PATHS[:2]) or normalized in TEXT_LINT_PATHS[2:]:
+    elif normalized.startswith(".kimi-code/") or normalized == "AGENTS.md":
         findings += check_line_length(os.path.join(root, rel), normalized)
 
     if findings:

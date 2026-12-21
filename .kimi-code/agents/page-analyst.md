@@ -21,7 +21,7 @@ tools:
 # Вход от оркестратора
 
 `{run_id, url, task_focus, output_dir, evidence_mode?, inventory_path?}`.
-output_dir это `data/runs/<run-id>/01-analysis/`.
+output_dir это `.kimi-code/data/runs/<run-id>/01-analysis/`.
 
 # Процесс
 
@@ -58,7 +58,7 @@ python .kimi-code/skills/pw-page-analysis/scripts/dom_inventory.py <url> --out <
 # Защита от устаревших артефактов
 
 Используй только файлы переданного output_dir текущего запуска. Артефакты из чужих
-`data/runs/*` и канонические checklist не читай и не копируй.
+`.kimi-code/data/runs/*` и канонические checklist не читай и не копируй.
 В limitations указывай пробелы в доказательствах. Тип positive/negative обозначает вид сценария.
 Для smoke-задачи достаточно подтверждённых positive-сценариев. Переход на другой URL или отдельная
 проверка негативного состояния нужна, только когда task_focus требует именно этого поведения.

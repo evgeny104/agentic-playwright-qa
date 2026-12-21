@@ -91,7 +91,7 @@ def main():
         print(f"Ошибка чтения спеки {args.spec}: {exc}")
         return 2
 
-    run_dir = os.path.join(ROOT, "data", "runs", spec["run_id"])
+    run_dir = os.path.join(ROOT, ".kimi-code", "data", "runs", spec["run_id"])
     if not os.path.isdir(run_dir):
         print(f"Каталог рана не найден: {run_dir}")
         return 2

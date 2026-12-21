@@ -32,7 +32,7 @@ DOM исследует page-analyst, чек-лист составляет test-d
    - Extend Coverage — расширение существующего покрытия;
    - Review Existing — только ревью существующих тестов;
    - Fix Failed Tests — разбор и исправление падений.
-   Если `data/checklists/<ticker>/<tab>.json` уже существует — задача на этот target идёт
+   Если `.kimi-code/data/checklists/<ticker>/<tab>.json` уже существует — задача на этот target идёт
    как Extend Coverage, а не Create Tests.
 3. Инициализируй ран через runner (он генерирует run-id, создаёт структуру каталогов
    `01-analysis/…04-review/` и пишет `run.json`):
@@ -129,7 +129,7 @@ python -c "import hashlib,sys; print(hashlib.sha256(open(sys.argv[1], 'rb').read
   его фазы: page-analyst → `01-analysis/`, test-designer → `02-design/`,
   test-automator → `03-automation/`.
 - Результат субагента — его последнее сообщение с завершающим fenced-блоком json (envelope).
-  Рабочие артефакты — только файлы в `data/runs/<run-id>/` в каталоге своей фазы.
+  Рабочие артефакты — только файлы в `.kimi-code/data/runs/<run-id>/` в каталоге своей фазы.
 
 # Quality gates
 
@@ -161,7 +161,7 @@ python .kimi-code/harness/tools/pipeline.py gate D --run <run-id>   # после
 
 Действия по вердикту Gate D:
 
-- verdict=approve → promote checklist в канонический `data/checklists/<ticker>/<tab>.json`
+- verdict=approve → promote checklist в канонический `.kimi-code/data/checklists/<ticker>/<tab>.json`
   (runner сам добавит `promoted_at`):
 
 ```bash
@@ -199,7 +199,7 @@ pytest (collected/passed/failed/skipped из лога); результат trace
 ```
 
 **Посмотреть отчёт по результатам прогона.** Подставь `pytest.allure_html` из сводки Runner.
-В ответе укажи фактическую дату и время вместо `YYYY-MM-DD_HH-mm-ss`.
+Укажи фактический путь из сводки. Для отчёта в `reports/` подставь дату и время вместо `YYYY-MM-DD_HH-mm-ss`.
 
 ```powershell
 allure open '.\reports\YYYY-MM-DD_HH-mm-ss\allure-report'

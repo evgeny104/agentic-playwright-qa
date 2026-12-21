@@ -497,8 +497,8 @@ def cmd_advance(args):
 def main():
     force_utf8()
     parser = argparse.ArgumentParser(description="Runner пайплайна QA-агентов")
-    parser.add_argument("--data-dir", default=os.path.join(ROOT, "data"),
-                        help="каталог data/ проекта (по умолчанию autodetect)")
+    parser.add_argument("--data-dir", default=os.path.join(ROOT, ".kimi-code", "data"),
+                        help="каталог артефактов и чек-листов (по умолчанию .kimi-code/data/)")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_init = sub.add_parser("init", help="создать ран: run-id, каталоги, run.json")

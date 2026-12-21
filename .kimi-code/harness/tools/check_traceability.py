@@ -3,7 +3,7 @@
 Scope:
 - Strict — checklist'и, переданные через --checklist: для них выполняется полная
   двусторонняя проверка 1:1 (пункт указывает на функцию, функция — на пункт).
-- Known — все канонические data/checklists/**/*.json: нужны, чтобы распознавать
+- Known — все канонические .kimi-code/data/checklists/**/*.json: нужны, чтобы распознавать
   существующие ID и выявлять дубли между target-группами. Метка, ссылающаяся на
   ID из known scope (чужая target-группа), — не unknown-checklist-id и не
   проходит проверку связок здесь (её проверит run своей группы).
@@ -177,7 +177,7 @@ def main():
 
     strict_paths = [os.path.abspath(p) for p in args.checklist]
     known_paths = set(strict_paths)
-    for path in glob.glob(os.path.join(ROOT, "data", "checklists", "**", "*.json"), recursive=True):
+    for path in glob.glob(os.path.join(ROOT, ".kimi-code", "data", "checklists", "**", "*.json"), recursive=True):
         known_paths.add(os.path.abspath(path))
 
     strict_docs = []

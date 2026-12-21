@@ -1,6 +1,7 @@
 """Тесты runner'а пайплайна .kimi-code/harness/tools/pipeline.py на синтетических ранах."""
 import hashlib
 import json
+import sys
 from argparse import Namespace
 from pathlib import Path
 
@@ -186,25 +187,42 @@ def test_approved_scenarios_cannot_change_during_automation(tmp_path):
     assert problems == ["Сценарии изменены после утверждения. Восстановите утверждённые сценарии."]
 
 
-def test_diff_includes_new_files_and_excludes_initial_changes(tmp_path):
-    run_dir = make_run(tmp_path / "artifacts")
+@pytest.mark.parametrize("stage", ["analysis", "done"])
+def test_diff_includes_new_files_and_excludes_initial_changes(tmp_path, stage):
     workflow = pipeline.workflow
     root = tmp_path / "repo"
     target = root / "tests" / "demo"
     target.mkdir(parents=True)
+    data_dir = root / ".kimi-code" / "data"
     original = target / "test_old.py"
     original.write_text("before\n", encoding="utf-8")
+    (root / ".gitignore").write_text("/.kimi-code/data/runs/\n", encoding="utf-8")
     assert workflow.git(root, "init", "-q").returncode == 0
     assert workflow.git(root, "add", ".").returncode == 0
     assert workflow.git(root, "-c", "user.name=QA", "-c", "user.email=qa@example.test",
                         "commit", "-qm", "Initial").returncode == 0
     original.write_text("user change\n", encoding="utf-8")
     state = workflow.initial_state(workflow.git_paths(root))
+    state["stage"] = stage
+    run_dir = make_run(data_dir)
+    checklist = data_dir / "checklists" / "demo" / "tab.json"
+    checklist.parent.mkdir(parents=True)
+    checklist.write_text("{}\n", encoding="utf-8")
     (target / "test_tab.py").write_text("new test\n", encoding="utf-8")
     workflow.save_diff(run_dir, root, state)
     result = (run_dir / "git-diff.txt").read_text(encoding="utf-8")
     assert "+new test" in result
     assert "test_old.py" not in result
+    assert (".kimi-code/data/checklists/demo/tab.json" in result) == (stage == "done")
+
+
+def test_status_reads_run_from_default_data_directory(tmp_path, monkeypatch, capsys):
+    run_dir = make_run(tmp_path / ".kimi-code" / "data")
+    pipeline.workflow.write_json(run_dir / "state.json", pipeline.workflow.initial_state([]))
+    monkeypatch.setattr(pipeline, "ROOT", str(tmp_path))
+    monkeypatch.setattr(sys, "argv", ["pipeline.py", "status", "--run", RUN_ID, "--brief"])
+    assert pipeline.main() == 0
+    assert json.loads(capsys.readouterr().out)["next_action"] == "call_agent"
 
 
 def test_gate_a_pass(tmp_path):

@@ -90,6 +90,13 @@ def test_brief_report_only_links_html_from_run_log(tmp_path):
     report = build_report(run_dir)
     assert brief_report(report, run_dir, tmp_path, [])["pytest"]["allure_html"] is None
 
+    report["pytest"]["allure"] = "03-automation/allure-results/round-2"
+    archive = run_dir / "03-automation/allure-report/round-2"
+    archive.mkdir(parents=True)
+    (archive / "index.html").touch()
+    archived = brief_report(report, run_dir, tmp_path, [])["pytest"]["allure_html"]
+    assert archived == archive.relative_to(tmp_path).as_posix()
+
     html.touch()
     result = brief_report(report, run_dir, tmp_path, ["pages/demo/tab_page.py"])
     assert result["pytest"]["allure_html"] == "reports/2026-12-01_12-00-15/allure-report"

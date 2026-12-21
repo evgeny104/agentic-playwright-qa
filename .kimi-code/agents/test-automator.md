@@ -43,7 +43,7 @@ tools:
 
 ```bash
 pytest -o addopts="" tests/<ticker>/ -v --alluredir=reports/allure_report 2>&1 \
-  | tee data/runs/<run-id>/03-automation/logs/pytest.log
+  | tee .kimi-code/data/runs/<run-id>/03-automation/logs/pytest.log
 ```
 
    Headless — через `-o addopts=""` (флага --headless в pytest-playwright 0.8.0 нет).
@@ -69,7 +69,7 @@ python .kimi-code/harness/tools/check_line_length.py <изменённые фа�
 
 В managed=true status описывает реализацию. В остальных workflow status="success" требует зелёного лога.
 Числа — из pytest summary_line,
-лог — файлом в `data/runs/<run-id>/03-automation/logs/pytest.log`.
+лог — файлом в `.kimi-code/data/runs/<run-id>/03-automation/logs/pytest.log`.
 
 # Формат ответа
 

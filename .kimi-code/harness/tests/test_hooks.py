@@ -110,6 +110,16 @@ class TestPostWriteLint:
         assert result.returncode == 0
         assert result.stdout == ""
 
+    def test_runner_artifacts_do_not_trigger_lint(self, tmp_path):
+        (tmp_path / "screenshot_store.py").touch()
+        relative = ".kimi-code/data/runs/demo/scratch/probe.py"
+        probe = tmp_path / relative
+        probe.parent.mkdir(parents=True)
+        probe.write_text("# TODO\n", encoding="utf-8")
+        result = run_hook("post_write_lint.py", relative, event="PostToolUse", cwd=str(tmp_path))
+        assert result.returncode == 0
+        assert result.stdout == ""
+
     def test_ignores_foreign_project(self, tmp_path):
         result = run_hook("post_write_lint.py", "tests/x.py", event="PostToolUse",
                           cwd=str(tmp_path))

@@ -20,7 +20,7 @@ tools:
 # Вход от оркестратора
 
 `{run_id, analysis_path, analysis_sha256, task, output_dir, canonical_checklist_path?}`.
-output_dir это `data/runs/<run-id>/02-design/`.
+output_dir это `.kimi-code/data/runs/<run-id>/02-design/`.
 
 # Процесс
 

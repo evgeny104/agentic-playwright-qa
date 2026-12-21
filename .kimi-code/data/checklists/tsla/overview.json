@@ -1,7 +1,7 @@
 {
   "run_id": "20261127-123438-tsla-overview-3917",
   "source_analysis": {
-    "path": "data/runs/20261127-123438-tsla-overview-3917/analysis.json",
+    "path": ".kimi-code/data/runs/20261127-123438-tsla-overview-3917/01-analysis/analysis.json",
     "sha256": "842933ea25a6fa22cbedcd4da4280694ac61b26c32f8c860eb745fa01e8f1b5d"
   },
   "target": {

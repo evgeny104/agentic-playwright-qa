@@ -21,7 +21,10 @@ import json
 import os
 import subprocess
 import sys
+from pathlib import Path
 
+ROOT = Path(__file__).resolve().parents[3]
+RUNS_DIR = ROOT / ".kimi-code" / "data" / "runs"
 EXCLUDE_DIRS = {".git", ".venv", ".idea", ".pytest_cache", "__pycache__", "reports"}
 EXCLUDE_PATTERNS = ("*.log", "*.pyc")
 # Baseline: файл оставлен без изменений, его существующие нарушения не проверяются
@@ -31,7 +34,7 @@ BINARY_SNIFF_BYTES = 8192
 
 def is_excluded(path):
     parts = set(path.replace("\\", "/").split("/"))
-    if parts & EXCLUDE_DIRS:
+    if parts & EXCLUDE_DIRS or Path(path).resolve().is_relative_to(RUNS_DIR):
         return True
     name = os.path.basename(path)
     if name in BASELINE_EXCLUDE:
@@ -55,7 +58,7 @@ def collect_changed():
     result = subprocess.run(
         ["git", "status", "--porcelain=v1", "-z", "-uall"],
         check=False, capture_output=True, text=True,
-        cwd=os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+        cwd=ROOT,
     )
     if result.returncode != 0:
         print(f"Ошибка git status: {result.stderr.strip()}")
@@ -78,9 +81,11 @@ def collect_changed():
 def collect_paths(paths):
     files = []
     for path in paths:
+        if is_excluded(path):
+            continue
         if os.path.isdir(path):
             for root, dirs, names in os.walk(path):
-                dirs[:] = [d for d in dirs if d not in EXCLUDE_DIRS]
+                dirs[:] = [d for d in dirs if d not in EXCLUDE_DIRS and Path(root, d).resolve() != RUNS_DIR]
                 files.extend(os.path.join(root, name) for name in names)
         else:
             files.append(path)

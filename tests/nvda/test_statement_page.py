@@ -1,5 +1,6 @@
-from pages.nvda.statement_page import NvdaStatementPage
 import allure
+
+from pages.nvda.statement_page import NvdaStatementPage
 
 
 @allure.title("Открытие вкладки Statement NVDA")
@@ -11,4 +12,5 @@ def test_statement_page_opens(nvda_statement: NvdaStatementPage):
 @allure.title("Годы и колонка TTM в таблице Statement NVDA")
 @allure.description("Сверяем подписи годовых колонок с ожидаемыми годами. Последняя колонка должна называться «TTM».")
 def test_year_columns_present(nvda_statement: NvdaStatementPage):
-    nvda_statement.check_years()
+    expected_years = ("2020", "2021", "2022", "2023", "2024", "2025")
+    nvda_statement.check_years(expected_years)

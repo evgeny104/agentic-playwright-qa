@@ -1,7 +1,7 @@
 import allure
-from playwright.sync_api import Locator, expect
+from playwright.sync_api import Locator
+
 from pages.nvda.nvda_page import NvdaBasePage
-from data.nvda.statement_years import EXPECTED_YEARS
 
 
 class NvdaStatementPage(NvdaBasePage):
@@ -34,8 +34,8 @@ class NvdaStatementPage(NvdaBasePage):
             )
 
     @allure.step("Проверяем годовые колонки в таблице")
-    def check_years(self) -> None:
-        for i, year in enumerate(EXPECTED_YEARS):
+    def check_years(self, expected_years: tuple[str, ...]) -> None:
+        for i, year in enumerate(expected_years):
             with allure.step(f"{year}"):
                 self._expect_text(
                     self.year_cell(i), year,

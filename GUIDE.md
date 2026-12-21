@@ -15,8 +15,9 @@ tests/                 # UI-тесты и фикстуры
     tools/             # launcher, runner, схемы JSON и валидаторы
     tests/             # регрессии Agent Harness и фикстуры контрактов
     evals/             # эталонные ожидания запусков
-data/checklists/       # канонические чек-листы
-data/runs/             # запуски Agent Harness
+  data/
+    checklists/        # канонические чек-листы в Git
+    runs/              # локальные артефакты Agent Harness
 reports/               # результаты и HTML-отчёты pytest
 ```
 
@@ -88,7 +89,7 @@ python $runner advance --run $run --stage approval --approve $approval --brief
 ID запуска содержит локальные дату и время: `YYYYMMDD-HHMMSS-<ticker>-<tab>-<rand4>`.
 
 ```text
-data/runs/<run-id>/
+.kimi-code/data/runs/<run-id>/
   run.json             # задача, workflow и цель
   state.json           # стадия, утверждение и попытки Create Tests
   gates.jsonl          # результаты Quality Gates
@@ -111,7 +112,11 @@ $report = python $runner status --run $run --brief | ConvertFrom-Json
 allure open $report.pytest.allure_html
 ```
 
-Если сохранились только сырые результаты, используйте `allure serve "data/runs/$run/$($report.pytest.allure_results)"`.
+Если сохранились только сырые результаты:
+
+```powershell
+allure serve ".kimi-code/data/runs/$run/$($report.pytest.allure_results)"
+```
 
 ## Обслуживание хуков
 
@@ -134,4 +139,5 @@ python -m pytest -o addopts= .kimi-code/harness/tests/ -v
 python .kimi-code/harness/tools/eval_run.py .kimi-code/harness/evals/tsla-overview.json
 ```
 
-Спецификация задаёт run-id, фазы, пороги pytest и Gates, вердикт ревью. Для сверки нужны артефакты из `data/runs/`.
+Спецификация задаёт run-id, фазы, пороги pytest и Gates, вердикт ревью.
+Для сверки нужны артефакты из `.kimi-code/data/runs/`.

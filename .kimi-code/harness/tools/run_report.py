@@ -1,7 +1,7 @@
 """Агрегирует телеметрию рана агентского пайплайна в run-report.json.
 
 Использование:
-    python .kimi-code/harness/tools/run_report.py data/runs/<run-id>/
+    python .kimi-code/harness/tools/run_report.py .kimi-code/data/runs/<run-id>/
 
 Читает артефакты рана (run.json, фазы 01-04, gates.jsonl, pytest.log,
 round-*.json) и пишет run-report.json в корень рана. Скрипт
@@ -209,6 +209,14 @@ def brief_report(report, run_dir, project_root, files):
             if (index.name == "index.html" and index.parent.name == "allure-report"
                     and index.is_relative_to(reports) and index.is_file()):
                 html = "reports/" + index.parent.relative_to(reports).as_posix()
+    if html is None and pytest_info.get("allure"):
+        results = run_dir / pytest_info["allure"]
+        if results.parent.name == "allure-results":
+            archive = (results.parent.with_name("allure-report") / results.name).resolve()
+            project = Path(project_root).resolve()
+            if (archive.is_relative_to(project) and archive.is_relative_to(run_dir.resolve())
+                    and (archive / "index.html").is_file()):
+                html = archive.relative_to(project).as_posix()
     return {
         "run_id": report["run_id"],
         "workflow": report["workflow"],
@@ -242,7 +250,7 @@ def force_utf8():
 
 def main():
     parser = argparse.ArgumentParser(description="Агрегация телеметрии рана в run-report.json")
-    parser.add_argument("run_dir", help="каталог рана data/runs/<run-id>/")
+    parser.add_argument("run_dir", help="каталог рана .kimi-code/data/runs/<run-id>/")
     args = parser.parse_args()
     force_utf8()
 

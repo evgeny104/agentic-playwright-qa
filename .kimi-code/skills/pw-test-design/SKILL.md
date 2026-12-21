@@ -33,7 +33,7 @@ rationale обязателен: почему выбрана эта техник�
 
 ## Extend Coverage
 
-run-checklist = полная актуальная версия канонического `data/checklists/<ticker>/<tab>.json`:
+run-checklist = полная актуальная версия канонического `.kimi-code/data/checklists/<ticker>/<tab>.json`:
 все существующие пункты без изменений (ID, формулировки, automation) плюс новые пункты
 с продолжением нумерации. Перенумерация и правка существующих ID запрещены — иначе
 ломается traceability существующих тестов.

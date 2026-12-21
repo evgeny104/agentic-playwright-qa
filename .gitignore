@@ -56,7 +56,7 @@ build/
 *.egg-info/
 
 # Артефакты агентских запусков (run-изоляция, см. AGENTS.md)
-data/runs/
+/.kimi-code/data/runs/
 
 
 # Allure / coverage reports (generated)

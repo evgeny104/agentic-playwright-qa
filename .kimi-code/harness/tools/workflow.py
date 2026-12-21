@@ -279,7 +279,10 @@ def save_diff(run_dir, root, state):
     paths = [path for path in changed if path not in state["existing_changes"]
              and (path in allowed or path.startswith((f"pages/{ticker}/", f"tests/{ticker}/")))]
     if state["stage"] == "done":
-        paths.append(f"data/checklists/{ticker}/{meta['target']['tab']}.json")
+        checklist = run_dir.resolve().parents[1] / "checklists" / ticker / f"{meta['target']['tab']}.json"
+        project = Path(root).resolve()
+        if checklist.is_relative_to(project):
+            paths.append(checklist.relative_to(project).as_posix())
     if not paths:
         (run_dir / "git-diff.txt").write_text("", encoding="utf-8")
         return

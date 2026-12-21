@@ -1,7 +1,7 @@
 {
   "run_id": "bad-run-id",
   "source_analysis": {
-    "path": "data/runs/x/analysis.json",
+    "path": ".kimi-code/data/runs/x/analysis.json",
     "sha256": "не-hex"
   },
   "target": {
