@@ -32,16 +32,39 @@ jobs:
       - name: Install Chromium and Linux dependencies
         run: python -m playwright install --with-deps chromium
 
-      - name: Test Search in headless Chromium
-        run: python -m pytest -o addopts= --browser chromium --tracing=retain-on-failure tests/search/test_search.py -q
+      - name: Set up Java for Allure
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
 
-      - name: Save Search diagnostics
+      - name: Install Allure CLI
+        run: npm install --global allure-commandline@2.46.2
+
+      - name: Test Search in headless Chromium
+        run: >-
+          python -m pytest -o addopts= --browser chromium --tracing=retain-on-failure
+          --allure-html tests/search/test_search.py -q
+
+      - name: Verify Allure HTML
+        if: always()
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          reports = list(Path("reports").glob("*/allure-report/index.html"))
+          if len(reports) != 1:
+              raise SystemExit(f"Expected one Allure HTML report, found {len(reports)}")
+          print(f"Allure HTML: {reports[0]}")
+          PY
+
+      - name: Save Allure report and diagnostics
         if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: search-diagnostics
+          name: search-allure-report
           path: |
             reports/*/allure-results/
+            reports/*/allure-report/
             test-results/
           if-no-files-found: warn
           retention-days: 7
