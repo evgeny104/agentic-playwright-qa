@@ -17,11 +17,14 @@ tools:
 
 # Вход от оркестратора
 
-`{run_id, checklist_path, files[], managed?, pytest_summary?, ruff_report?, line_length_report?, collect_list?}`.
+`{run_id, checklist_path, files[], managed?, diff_path?,`
+`pytest_summary?, ruff_report?, line_length_report?, collect_list?}`.
 
 # Процесс
 
 1. Прочитай checklist и все файлы из files[]. Проверь run_id checklist — чужой отклоняй.
+   Если передан diff_path, используй его для навигации по изменениям. Читай зависимости точечно,
+   если нужно проверить вызов или общее правило по конкретному изменению.
 2. Пройди чеклист pw-review: конвенции AGENTS.md, traceability (метка ↔ пункт checklist),
    запрещённые паттерны, качество локаторов и ассертов. При managed=true ревью проходит
    до pytest. Проверяй правдивость pytest_summary, только когда сводка передана.

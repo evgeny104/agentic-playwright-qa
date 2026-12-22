@@ -7,7 +7,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-import timing
+from harness.tools import timing
 
 TERMINAL_STAGES = {"done", "failed"}
 ACTIVE_STAGES = ("analysis", "design", "approval", "automation", "review", "pytest")
@@ -198,7 +198,7 @@ def run_pytest(run_dir, root, state):
     test_path = pytest_target(read_json(run_dir / "run.json"))
     relative_log = f"03-automation/logs/pytest-round-{state['review_round']}.log"
     allure_dir = f"03-automation/allure-results/round-{state['review_round']}"
-    command = [sys.executable, "-m", "pytest", "-o", "addopts=", test_path, "-v",
+    command = [sys.executable, "-m", "pytest", "-o", "addopts=", test_path, "-v", "--allure-html",
                f"--alluredir={run_dir / allure_dir}"]
     with timing.measure("tool", "pytest") as measurement, (run_dir / relative_log).open("w", encoding="utf-8") as log:
         try:

@@ -42,6 +42,10 @@ def _allure_message(config: pytest.Config, message: str) -> None:
         terminal.write_line(message)
 
 
+def pytest_addoption(parser: pytest.Parser) -> None:
+    parser.addoption("--allure-html", action="store_true", help="Собрать HTML-отчёт Allure после запуска")
+
+
 @pytest.hookimpl(tryfirst=True)
 def pytest_configure(config: pytest.Config) -> None:
     if config.option.collectonly or not hasattr(config.option, "allure_report_dir"):
@@ -80,6 +84,9 @@ def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
     config = session.config
     run = config.stash.get(_ALLURE_RUN, None)
     if run is None:
+        return
+    if not config.getoption("--allure-html"):
+        _allure_message(config, f"Allure-результаты: {run / 'allure-results'}")
         return
     cli = shutil.which("allure")
     if cli is None:

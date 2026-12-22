@@ -21,7 +21,12 @@ tools:
 
 # Вход от оркестратора
 
-`{run_id, checklist_path, mode: create|fix, findings?, managed?, approved_checklist_path?}`.
+`{run_id, checklist_path, mode: create|fix, managed?, approved_checklist_path?, findings_path?,`
+`pytest_log_path?, files?, problems?}`.
+
+В managed=true утверждённые сценарии бери из approved_checklist_path, а рабочие привязки — из checklist_path.
+Для повторной попытки открой только указанные изменения, замечания последнего раунда или строки падения в логе.
+При поиске существующего кода начни с целевого теста, его фикстуры и Page Object. Расширяй поиск при необходимости.
 
 # Процесс (mode=create)
 
@@ -42,7 +47,7 @@ tools:
 6. Для прежних workflow — прогон с логом:
 
 ```bash
-pytest -o addopts="" tests/<ticker>/ -v --alluredir=reports/allure_report 2>&1 \
+pytest -o addopts="" tests/<ticker>/ -v --allure-html --alluredir=reports/allure_report 2>&1 \
   | tee .kimi-code/data/runs/<run-id>/03-automation/logs/pytest.log
 ```
 
@@ -61,7 +66,7 @@ python .kimi-code/harness/tools/check_line_length.py <изменённые фа�
 
 # Процесс (mode=fix)
 
-Работай по findings reviewer'а и/или упавшим тестам: минимальные правки без смены
+Работай по замечаниям из findings_path и/или упавшим тестам: минимальные правки без смены
 архитектуры, без ослабления ассертов, без sleep. Для managed=true сдай обновлённый артефакт runner.
 В остальных workflow после правок повтори прогон и самопроверку.
 
@@ -72,6 +77,10 @@ python .kimi-code/harness/tools/check_line_length.py <изменённые фа�
 лог — файлом в `.kimi-code/data/runs/<run-id>/03-automation/logs/pytest.log`.
 
 # Формат ответа
+
+После записи automation-result.json проверь путь, схему и run_id через
+`python .kimi-code/harness/tools/pipeline.py check-artifact --run <run-id> --stage automation`.
+Ошибки артефакта исправь в текущем вызове. Успех сообщай только после кода 0.
 
 Последнее сообщение — краткое резюме и завершающий fenced-блок json по схеме
 `.kimi-code/harness/tools/schemas/automation-result.schema.json`: schema="automation-result", run_id, status,

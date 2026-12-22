@@ -1,0 +1,3 @@
+URL запроса: https://www.metatrader.com/en/symbols/nasdaq/nvda/documents
+Итоговый URL: https://www.metatrader.com/en/symbols/nasdaq/nvda/documents
+HTTP-статус: 200

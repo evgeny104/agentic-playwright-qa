@@ -6,8 +6,7 @@ from argparse import Namespace
 from pathlib import Path
 
 import pytest
-
-from harness.tools import pipeline
+from harness.runner import cli as pipeline
 
 FIXTURES = Path(__file__).with_name("fixtures")
 RUN_ID = "20261201-120000-demo-tab-ab12"
@@ -86,6 +85,7 @@ def test_create_tests_requires_approval_and_uses_pytest_exit_code(tmp_path, monk
 
     def pytest_process(command, *, stdout, **kwargs):
         assert command[1:4] == ["-m", "pytest", "-o"]
+        assert "--allure-html" in command
         stdout.write("========== 1 passed in 1.00s ==========\n")
         return Namespace(returncode=next(codes))
 
@@ -256,6 +256,55 @@ def test_gate_b_fail_on_sha_mismatch(tmp_path):
     run_dir = make_run(tmp_path)
     copy_fixture(run_dir, "analysis_valid.json", "01-analysis/analysis.json")
     copy_fixture(run_dir, "checklist_valid.json", "02-design/checklist.json")
+    assert gate(tmp_path, "B") == 1
+
+
+def test_check_artifact_requires_checklist_without_advancing(tmp_path):
+    run_dir = make_run(tmp_path)
+    state_path = run_dir / "state.json"
+    pipeline.workflow.write_json(state_path, pipeline.workflow.initial_state([]))
+    start_state = state_path.read_bytes()
+    args = Namespace(data_dir=str(tmp_path), run=RUN_ID, stage="design", round=None)
+    assert pipeline.cmd_check_artifact(args) == 1
+
+    copy_fixture(run_dir, "analysis_valid.json", "01-analysis/analysis.json")
+    checklist = copy_fixture(run_dir, "checklist_valid.json", "02-design/checklist.json")
+    checklist["source_analysis"]["sha256"] = pipeline.sha256_of(run_dir / "01-analysis/analysis.json")
+    (run_dir / "02-design/checklist.json").write_text(json.dumps(checklist), encoding="utf-8")
+    assert pipeline.cmd_check_artifact(args) == 0
+    assert state_path.read_bytes() == start_state
+    assert not (run_dir / "gates.jsonl").exists()
+
+
+@pytest.mark.parametrize(("scenario_ids", "expected"), [(["sc-01"], 0), (["sc-99"], 1), (["sc-01", "sc-01"], 1)])
+def test_gate_b_checks_scenario_source(tmp_path, scenario_ids, expected):
+    run_dir = make_run(tmp_path)
+    copy_fixture(run_dir, "analysis_valid.json", "01-analysis/analysis.json")
+    checklist = copy_fixture(run_dir, "checklist_valid.json", "02-design/checklist.json")
+    checklist["source_analysis"]["sha256"] = pipeline.sha256_of(run_dir / "01-analysis/analysis.json")
+    checklist["items"][0]["source_scenarios"] = {"run_id": RUN_ID, "ids": scenario_ids}
+    (run_dir / "02-design/checklist.json").write_text(json.dumps(checklist), encoding="utf-8")
+    assert gate(tmp_path, "B") == expected
+
+
+def test_gate_b_preserves_scenario_source_when_extending(tmp_path):
+    run_dir = make_run(tmp_path)
+    copy_fixture(run_dir, "analysis_valid.json", "01-analysis/analysis.json")
+    checklist = copy_fixture(run_dir, "checklist_valid.json", "02-design/checklist.json")
+    meta_path = run_dir / "run.json"
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    meta_path.write_text(json.dumps({**meta, "workflow": "Extend Coverage"}), encoding="utf-8")
+    canonical = tmp_path / "checklists/demo/tab.json"
+    canonical.parent.mkdir(parents=True)
+    checklist["items"][0]["source_scenarios"] = {"run_id": "20261130-120000-demo-tab-ab12", "ids": ["sc-99"]}
+    canonical.write_text(json.dumps(checklist), encoding="utf-8")
+    checklist["source_analysis"]["sha256"] = pipeline.sha256_of(run_dir / "01-analysis/analysis.json")
+    path = run_dir / "02-design/checklist.json"
+    path.write_text(json.dumps(checklist), encoding="utf-8")
+    assert gate(tmp_path, "B") == 0
+
+    checklist["items"][0]["source_scenarios"]["ids"] = ["sc-01"]
+    path.write_text(json.dumps(checklist), encoding="utf-8")
     assert gate(tmp_path, "B") == 1
 
 

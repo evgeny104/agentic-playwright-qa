@@ -1,0 +1,3 @@
+URL запроса: https://www.metatrader.com/en/symbols/nasdaq/nvda/statistics
+Итоговый URL: https://www.metatrader.com/en/symbols/nasdaq/nvda/statistics
+HTTP-статус: 200

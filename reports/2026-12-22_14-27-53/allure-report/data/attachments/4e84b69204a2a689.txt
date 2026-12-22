@@ -1,0 +1,3 @@
+URL запроса: https://www.metatrader.com/en/symbols/nasdaq/tsla/dividends
+Итоговый URL: https://www.metatrader.com/en/symbols/nasdaq/tsla/dividends
+HTTP-статус: 404

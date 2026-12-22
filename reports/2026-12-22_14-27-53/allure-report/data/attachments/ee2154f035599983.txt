@@ -1,0 +1,3 @@
+URL запроса: https://www.metatrader.com/en/symbols/nasdaq/tsla
+Итоговый URL: https://www.metatrader.com/en/symbols/nasdaq/tsla
+HTTP-статус: 200

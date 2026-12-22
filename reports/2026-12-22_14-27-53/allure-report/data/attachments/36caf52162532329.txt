@@ -1,0 +1,2 @@
+Ожидалось:  URL содержит «/nasdaq/nvda»
+Фактически: «https://www.metatrader.com/en/news/zacks/1273681-nvidia-and-ast-spacemobile-have-been-highlighted-as»

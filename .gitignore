@@ -16,6 +16,7 @@ venv.bak/
 
 # PyTest
 .pytest_cache/
+.ruff_cache/
 .coverage
 htmlcov/
 *.cover
@@ -45,7 +46,7 @@ desktop.ini
 *.sqlite
 *.sqlite3
 
-# API config — contains endpoint URL, set manually before running
+# Local configuration and assignment
 src/config/url.py
 !src/config/.gitkeep
 Test assignment.pdf
@@ -62,5 +63,10 @@ build/
 # Allure / coverage reports (generated)
 allure-results/
 allure-report/
-reports/
+/reports/*
+!/reports/2026-12-22_14-06-29/
+!/reports/2026-12-22_14-06-29/allure-report/
+!/reports/2026-12-22_14-27-53/
+!/reports/2026-12-22_14-27-53/allure-report/
 screenshots/
+test-results/

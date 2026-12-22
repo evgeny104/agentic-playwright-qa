@@ -1,0 +1,144 @@
+{
+  "run_id": "20261221-193741-search-search-0bc4",
+  "source_analysis": {
+    "path": ".kimi-code/data/runs/20261221-193741-search-search-0bc4/01-analysis/analysis.json",
+    "sha256": "31dfbe753e4173e42d03c2d5c2d79e14abc8b9e2b1bbaab10d28081808b7b9f8"
+  },
+  "target": {
+    "ticker": "search",
+    "tab": "search",
+    "url": "https://www.metatrader.com/"
+  },
+  "items": [
+    {
+      "id": "SEARCH-SEARCH-001",
+      "source_scenarios": {
+        "run_id": "20261221-193741-search-search-0bc4",
+        "ids": [
+          "sc-01"
+        ]
+      },
+      "title": "Подсказка 'NVDA (NASDAQ): NVIDIA Corporation' при вводе 'NVDA'",
+      "description": "При вводе точного тикера 'NVDA' в поисковую строку главной страницы среди подсказок присутствует NASDAQ-результат.",
+      "preconditions": [
+        "Сайт https://www.metatrader.com/ доступен",
+        "Поле поиска в шапке видно и доступно для ввода"
+      ],
+      "test_data": "NVDA",
+      "steps": [
+        "Открыть https://www.metatrader.com/",
+        "Установить фокус в поле поиска",
+        "Ввести текст 'NVDA'",
+        "Дождаться появления выпадающего списка подсказок",
+        "Проверить, что среди подсказок видна 'NVDA (NASDAQ): NVIDIA Corporation'"
+      ],
+      "expected": "Выпадающий список содержит подсказку с текстом 'NVDA (NASDAQ): NVIDIA Corporation'.",
+      "priority": "high",
+      "type": "positive",
+      "technique": "equivalence_partitioning",
+      "rationale": "Точный тикер без префикса $ — представитель валидного класса ввода. Проверяем, что поиск выделяет нужный NASDAQ-вариант среди похожих тикеров.",
+      "automation": {
+        "status": "automated",
+        "test": "tests/search/test_search.py::TestSearchNVDA::test_nvda_exact_suggestion"
+      }
+    },
+    {
+      "id": "SEARCH-SEARCH-002",
+      "source_scenarios": {
+        "run_id": "20261221-193741-search-search-0bc4",
+        "ids": [
+          "sc-03"
+        ]
+      },
+      "title": "Подсказка '$NVDA - NVIDIA Corporation' при вводе '$NVDA'",
+      "description": "При вводе '$NVDA' поиск возвращает NASDAQ-вариант в формате с префиксом $.",
+      "preconditions": [
+        "Сайт https://www.metatrader.com/ доступен",
+        "Поле поиска в шапке видно и доступно для ввода"
+      ],
+      "test_data": "$NVDA",
+      "steps": [
+        "Открыть https://www.metatrader.com/",
+        "Установить фокус в поле поиска",
+        "Ввести текст '$NVDA'",
+        "Дождаться появления выпадающего списка подсказок",
+        "Проверить, что среди подсказок видна '$NVDA - NVIDIA Corporation'"
+      ],
+      "expected": "Выпадающий список содержит подсказку с текстом '$NVDA - NVIDIA Corporation'.",
+      "priority": "high",
+      "type": "positive",
+      "technique": "equivalence_partitioning",
+      "rationale": "Ввод с префиксом $ образует отдельный класс эквивалентности: API возвращает другой формат подсказки для того же тикера.",
+      "automation": {
+        "status": "automated",
+        "test": "tests/search/test_search.py::TestSearchNVDA::test_nvda_prefixed_suggestion"
+      }
+    },
+    {
+      "id": "SEARCH-SEARCH-003",
+      "source_scenarios": {
+        "run_id": "20261221-193741-search-search-0bc4",
+        "ids": [
+          "sc-02"
+        ]
+      },
+      "title": "Клик по точной подсказке NVDA открывает страницу инструмента",
+      "description": "Клик по подсказке 'NVDA (NASDAQ): NVIDIA Corporation' переводит на страницу символа с корректным URL и заголовком.",
+      "preconditions": [
+        "Сайт https://www.metatrader.com/ доступен",
+        "При вводе 'NVDA' отображается подсказка 'NVDA (NASDAQ): NVIDIA Corporation'"
+      ],
+      "test_data": "NVDA (NASDAQ): NVIDIA Corporation",
+      "steps": [
+        "Открыть https://www.metatrader.com/",
+        "Установить фокус в поле поиска и ввести 'NVDA'",
+        "Дождаться подсказки 'NVDA (NASDAQ): NVIDIA Corporation'",
+        "Кликнуть по этой подсказке",
+        "Дождаться загрузки целевой страницы по видимости заголовка"
+      ],
+      "expected": "URL содержит /en/symbols/nasdaq/nvda; заголовок h1 содержит 'NVDA'; title содержит 'NVDA' или 'NVIDIA'.",
+      "priority": "high",
+      "type": "positive",
+      "technique": "state_transition",
+      "rationale": "Переход из состояния главной страницы с открытым дропдауном на страницу символа — переход автомата страниц; проверяем конечное состояние по URL и заголовку.",
+      "automation": {
+        "status": "automated",
+        "test": "tests/search/test_search.py::TestSearchNVDA::test_click_nvda_suggestion_opens_symbol_page"
+      }
+    },
+    {
+      "id": "SEARCH-SEARCH-004",
+      "source_scenarios": {
+        "run_id": "20261221-193741-search-search-0bc4",
+        "ids": [
+          "sc-04"
+        ]
+      },
+      "title": "При вводе '$NVDAZ' и нажатии Enter отображается сообщение 'Nothing found for your request'",
+      "description": "Негативный сценарий: ввод '$NVDAZ' и нажатие Enter переводят на страницу результатов с сообщением об отсутствии совпадений.",
+      "preconditions": [
+        "Сайт https://www.metatrader.com/ доступен",
+        "Поле поиска в шапке видно и доступно для ввода"
+      ],
+      "test_data": "$NVDAZ",
+      "steps": [
+        "Открыть https://www.metatrader.com/",
+        "Установить фокус в поле поиска",
+        "Ввести текст '$NVDAZ'",
+        "Нажать Enter",
+        "Дождаться загрузки страницы результатов поиска",
+        "Проверить, что виден текст 'Nothing found for your request'"
+      ],
+      "expected": "После нажатия Enter открывается страница результатов с видимым сообщением 'Nothing found for your request'.",
+      "priority": "medium",
+      "type": "negative",
+      "technique": "state_transition",
+      "rationale": "Несуществующий тикер — невалидный класс ввода. Нажатие Enter переводит на страницу результатов, где видимость сообщения о пустом результате завершает поиск.",
+      "automation": {
+        "status": "automated",
+        "test": "tests/search/test_search.py::TestSearchNVDA::test_no_results_for_invalid_symbol"
+      }
+    }
+  ],
+  "promoted_at": "2026-12-21T20:00:55"
+}

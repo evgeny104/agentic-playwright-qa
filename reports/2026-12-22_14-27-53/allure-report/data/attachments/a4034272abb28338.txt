@@ -1,0 +1,2 @@
+Ожидалось:  URL содержит «/nasdaq/nvda»
+Фактически: «https://www.metatrader.com/en/ideas/stocks/x2eiej»
