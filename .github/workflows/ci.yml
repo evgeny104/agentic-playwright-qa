@@ -26,6 +26,16 @@ jobs:
           python-version: '3.14'
           cache: pip
 
+      - name: Clear demo reports from CI workspace
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from shutil import rmtree
+          reports = Path.cwd() / "reports"
+          if reports.is_dir():
+              rmtree(reports)
+          PY
+
       - name: Install Python dependencies
         run: python -m pip install -r requirements.txt
 
