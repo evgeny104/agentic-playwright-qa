@@ -1,0 +1,47 @@
+name: QA checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  search-smoke:
+    name: Search tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+          cache: pip
+
+      - name: Install Python dependencies
+        run: python -m pip install -r requirements.txt
+
+      - name: Install Chromium and Linux dependencies
+        run: python -m playwright install --with-deps chromium
+
+      - name: Test Search in headless Chromium
+        run: python -m pytest -o addopts= --browser chromium --tracing=retain-on-failure tests/search/test_search.py -q
+
+      - name: Save Search diagnostics
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: search-diagnostics
+          path: |
+            reports/*/allure-results/
+            test-results/
+          if-no-files-found: warn
+          retention-days: 7
